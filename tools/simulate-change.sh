@@ -152,6 +152,24 @@ PY
       *) echo "unknown change kind: $kind" >&2; exit 1 ;;
     esac
     ;;
+  flutter)
+    case "$kind" in
+      none) ;;
+      leaf|core)
+        f="$root/projects/flutter/lib/leaf.dart"
+        sed -i.bak "s/'leaf-v[0-9]*'/'leaf-v$(date +%s | tail -c 4)'/" "$f" 2>/dev/null || \
+          echo "// showcase-leaf-change $(date +%s)" >> "$f"
+        rm -f "$f.bak"
+        ;;
+      deps)
+        # A Gradle-only change that deliberately does NOT touch pubspec.lock — exercises FL-B01's
+        # "one key for everything" defect, whose cache key is derived only from pubspec.lock.
+        f="$root/projects/flutter/android/app/build.gradle.kts"
+        echo "// showcase-gradle-change $(date +%s)" >> "$f"
+        ;;
+      *) echo "unknown change kind: $kind" >&2; exit 1 ;;
+    esac
+    ;;
   *)
     echo "simulate-change.sh: stack '$stack' not implemented yet (status: planned in scenarios/catalog.yml)" >&2
     ;;

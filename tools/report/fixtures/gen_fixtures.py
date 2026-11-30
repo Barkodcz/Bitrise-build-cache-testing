@@ -145,4 +145,49 @@ xcode_fixture("IOS-B03", measure_hits=0, measure_total=100, engaged=False, seed_
 xcode_fixture("IOS-B04", measure_hits=2, measure_total=100, engaged=True, seed_dur=90, measure_dur=87)
 xcode_fixture("IOS-B05", measure_hits=0, measure_total=100, engaged=False, seed_dur=90, measure_dur=88)
 
+def flutter_fixture(sid, seed_share, measure_share, seed_dur, measure_dur, restore_hit,
+                     key_name="flutter-pub", saved=True, engaged=True):
+    seed = base(sid, "flutter", "seed")
+    seed["durations_s"]["build_step"] = seed_dur
+    seed["durations_s"]["total_workflow"] = seed_dur + 20
+    seed["key_based"] = [
+        {"name": key_name, "key": f"{key_name}-...", "restore_hit": "false", "archive_bytes": 40_000_000,
+         "restore_s": 1.0, "save_s": 4.0, "saved": True}
+    ]
+    seed["gradle"] = {"tasks_total": 60, "executed": int(60 * (1 - seed_share)), "from_cache": int(60 * seed_share),
+                       "up_to_date": 0, "skipped": 0, "no_source": 0, "from_cache_share": seed_share, "top_executed_tasks": []}
+    seed["remote_cache"] = {"tool": "gradle", "hits": seed["gradle"]["from_cache"], "misses": seed["gradle"]["executed"],
+                             "hit_rate": seed_share, "bytes_downloaded": None, "bytes_uploaded": None,
+                             "download_upload_ratio": None, "proxy_total": None, "engaged": seed["gradle"]["from_cache"] > 0}
+    write(sid, "seed", seed)
+
+    measure = base(sid, "flutter", "measure")
+    measure["durations_s"]["build_step"] = measure_dur
+    measure["durations_s"]["total_workflow"] = measure_dur + 20
+    measure["key_based"] = [
+        {"name": key_name, "key": f"{key_name}-...", "restore_hit": restore_hit, "archive_bytes": 40_000_000,
+         "restore_s": 1.0, "save_s": 4.0, "saved": saved}
+    ]
+    executed = int(60 * (1 - measure_share))
+    from_cache = int(60 * measure_share)
+    measure["gradle"] = {"tasks_total": 60, "executed": executed, "from_cache": from_cache,
+                          "up_to_date": 0, "skipped": 0, "no_source": 0, "from_cache_share": measure_share, "top_executed_tasks": []}
+    measure["remote_cache"] = {"tool": "gradle", "hits": from_cache, "misses": executed,
+                                "hit_rate": measure_share, "bytes_downloaded": None, "bytes_uploaded": None,
+                                "download_upload_ratio": None, "proxy_total": None, "engaged": engaged and from_cache > 0}
+    write(sid, "measure", measure)
+
+
+# Flutter: FL-G01 good (separate pub cache + real Gradle Build Cache hits); FL-B01 bad (combined
+# pub+gradle key-based cache, no Build Cache activation at all -- exact "hit" survives a Gradle-only
+# change); FL-B02 bad (bloated pub cache archive, but Gradle Build Cache still active, same hits as
+# FL-G01); FL-B03 bad (pub cache only, no Build Cache activation -- 0 hits, not engaged).
+flutter_fixture("FL-G01", seed_share=0.05, measure_share=0.75, seed_dur=120, measure_dur=35, restore_hit="exact")
+flutter_fixture("FL-B01", seed_share=0.0, measure_share=0.0, seed_dur=120, measure_dur=118,
+                restore_hit="exact", key_name="flutter-combined", engaged=False)
+flutter_fixture("FL-B02", seed_share=0.05, measure_share=0.75, seed_dur=120, measure_dur=35,
+                restore_hit="exact", key_name="flutter-pub-bloated")
+flutter_fixture("FL-B03", seed_share=0.0, measure_share=0.0, seed_dur=120, measure_dur=117,
+                restore_hit="exact", key_name="flutter-pub", engaged=False)
+
 print("fixtures written")

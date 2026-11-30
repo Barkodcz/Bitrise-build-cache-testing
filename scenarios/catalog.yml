@@ -363,11 +363,81 @@ scenarios:
   - { id: RN-B05, stack: react-native, title: "Blind node_modules caching", verdict: bad, status: planned, doc: docs/scenarios/react-native/RN-B05.md, symptom: "Large archive; native addons are OS-sensitive; often slower than a clean install.", root_cause: "Caches node_modules/ directly instead of the Yarn cache dir.", fix_ref: RN-G01 }
   - { id: RN-B06, stack: react-native, title: "Gradle leg disabled by flag", verdict: bad, status: planned, doc: docs/scenarios/react-native/RN-B06.md, symptom: "Android leg uncached.", root_cause: "RN activation step run with the Gradle cache toggle disabled.", fix_ref: RN-G01 }
 
-  # ───────────────────────────── Flutter (showcase-flutter) — all planned ─────────────────────────────
-  - { id: FL-G01, stack: flutter, title: "Correct setup", verdict: good, status: planned, doc: docs/scenarios/flutter/FL-G01.md }
-  - { id: FL-B01, stack: flutter, title: "One key for everything", verdict: bad, status: planned, doc: docs/scenarios/flutter/FL-B01.md, symptom: "A Podfile.lock or Gradle-only change is ignored, or everything invalidates together.", root_cause: "Single cache keyed only on pubspec.lock covers pub + pods + gradle.", fix_ref: FL-G01 }
-  - { id: FL-B02, stack: flutter, title: "Caching build/ + .dart_tool/", verdict: bad, status: planned, doc: docs/scenarios/flutter/FL-B02.md, symptom: "Big archive, little gain, occasional stale artefacts.", root_cause: "Build output directories added to the key-based cache.", fix_ref: FL-G01 }
-  - { id: FL-B03, stack: flutter, title: '"pub cache = Flutter cached"', verdict: bad, status: planned, doc: docs/scenarios/flutter/FL-B03.md, symptom: "Native compile times are unchanged.", root_cause: "Only the pub cache is configured; no Gradle/Xcode Build Cache activation.", fix_ref: FL-G01 }
+  # ───────────────────────────── Flutter (showcase-flutter) ─────────────────────────────
+  # No iOS/Xcode leg in this pass (deviation from spec §6.4's full table — see CLAUDE.md "Known
+  # deviations"); Android-only, reusing the exact same Build Cache for Gradle mechanism as the
+  # android stack since projects/flutter/android IS a real Gradle project under the hood.
+  - id: FL-G01
+    stack: flutter
+    title: "Correct setup"
+    verdict: good
+    status: implemented
+    pattern_tags: [placement-ok, separate-caches]
+    seed: { bundle_overrides: { cache_mode: "good" } }
+    measure: { bundle_overrides: { cache_mode: "good" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations:
+      remote_cache.engaged: "exists"
+    symptom: null
+    root_cause: null
+    fix_ref: null
+    doc: docs/scenarios/flutter/FL-G01.md
+    field_evidence: "Baseline every FL-B* scenario is compared against."
+
+  - id: FL-B01
+    stack: flutter
+    title: "One key for everything"
+    verdict: bad
+    status: implemented
+    pattern_tags: [too-broad-key, no-activation]
+    seed: { bundle_overrides: { cache_mode: "combined" } }
+    measure: { bundle_overrides: { cache_mode: "combined", change_kind: "deps" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations:
+      key_based.restore_hit: "== exact"
+    symptom: "A Gradle-only change (android/app/build.gradle.kts) is completely invisible to the cache key, which is derived only from pubspec.lock — restore reports an exact hit even though the underlying Gradle inputs changed, and there's no separate Build Cache for Gradle active to catch what the key-based cache missed."
+    root_cause: "A single key-based cache, keyed only on pubspec.lock, covers both the pub cache and a local ~/.gradle module cache — used instead of a dedicated Gradle Build Cache activation."
+    fix_ref: FL-G01
+    doc: docs/scenarios/flutter/FL-B01.md
+    field_evidence: "The Flutter-specific flavor of combining two differently-scoped caches under one key — same root lesson as AND-B01 (key-based caching alone can't replace Build Cache for compiled outputs), but here the key itself is also too broad."
+
+  - id: FL-B02
+    stack: flutter
+    title: "Caching build/ + .dart_tool/"
+    verdict: bad
+    status: implemented
+    pattern_tags: [too-broad-cache-path]
+    seed: { bundle_overrides: { cache_mode: "bloated" } }
+    measure: { bundle_overrides: { cache_mode: "bloated" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations:
+      key_based.saved: "== true"
+    symptom: "A much larger archive than FL-G01's pub-cache-only archive for the same dependencies, with no additional correctness or speed benefit — build/ and .dart_tool/ are cheap to regenerate and don't need to be cached."
+    root_cause: "The key-based cache's paths include projects/flutter/build and projects/flutter/.dart_tool in addition to ~/.pub-cache."
+    fix_ref: FL-G01
+    doc: docs/scenarios/flutter/FL-B02.md
+    field_evidence: "The same 'too-broad path' mistake as AND-B11/IOS-B09/PY-B02/MVN-B02 — caching build output directories instead of just the package manager's own cache."
+
+  - id: FL-B03
+    stack: flutter
+    title: '"pub cache = Flutter cached"'
+    verdict: bad
+    status: implemented
+    pattern_tags: [no-activation]
+    seed: { bundle_overrides: { cache_mode: "no_native_bc" } }
+    measure: { bundle_overrides: { cache_mode: "no_native_bc" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations:
+      remote_cache.engaged: "== false"
+    symptom: "Pub restore is a clean exact hit, but native Android compile times on the measure build are unchanged from the seed build — the pub cache has nothing to do with Gradle's own compiled-output cache."
+    root_cause: "Only the pub cache is configured; no activate-build-cache-for-gradle step anywhere in the workflow."
+    fix_ref: FL-G01
+    doc: docs/scenarios/flutter/FL-B03.md
+    field_evidence: "The Flutter-specific version of AND-B01 — believing the package manager's own dependency cache is a substitute for a real build/compilation cache."
 
   # ───────────────────────────── Bazel (showcase-bazel) — all planned ─────────────────────────────
   - { id: BZ-G01, stack: bazel, title: "Correct setup", verdict: good, status: planned, doc: docs/scenarios/bazel/BZ-G01.md }

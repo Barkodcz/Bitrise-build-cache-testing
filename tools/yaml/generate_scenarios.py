@@ -342,6 +342,65 @@ def ios_steps(scn, phase):
     return steps, extra_envs
 
 
+# ───────────────────────────── Flutter ─────────────────────────────
+
+def _flutter_key(cache_name):
+    return f'{cache_name}-{{{{ getenv "SHOWCASE_NS" }}}}-{{{{ .OS }}}}-{{{{ checksum "projects/flutter/pubspec.lock" }}}}'
+
+
+def flutter_steps(scn, phase):
+    overrides = dict(scn.get(phase, {}).get("bundle_overrides", {}))
+    flutter_version = overrides.pop("flutter_version", "3.50.1")
+    # good: pub cache (key-based, keyed only on pubspec.lock) kept separate from Build Cache for
+    #   Gradle (FL-G01's correct architecture).
+    # combined: ONE key-based cache, still keyed only on pubspec.lock, covers BOTH the pub cache
+    #   AND a local ~/.gradle module cache, used instead of Build Cache for Gradle (FL-B01).
+    # bloated: same architecture as "good", but the cache's paths also include build output
+    #   directories (FL-B02).
+    # no_native_bc: pub cache only, no Gradle Build Cache activation anywhere (FL-B03).
+    cache_mode = overrides.pop("cache_mode", "good")
+    change_kind = overrides.pop("change_kind", None)
+    consumed = {"flutter_version", "cache_mode", "change_kind"}
+    extra_envs = extra_envs_from_overrides(overrides, consumed)
+
+    steps = [{"bundle::setup_checkout": {}}, {"bundle::setup_showcase": {}}]
+    if phase == "measure":
+        if change_kind:
+            steps.append({"bundle::simulate_change": {"inputs": [{"kind": change_kind}]}})
+        else:
+            steps.append({"bundle::simulate_change": {}})
+
+    build_step = {"bundle::flutter_build_android": {"inputs": [{"flutter_version": flutter_version}]}}
+
+    if cache_mode == "combined":
+        key = _flutter_key("flutter-combined")
+        paths = "~/.pub-cache\n~/.gradle/caches/modules-2"
+        steps.append({"bundle::kb_restore": {"inputs": [{"key": key}, {"name": "flutter-combined"}]}})
+        steps.append(build_step)
+        steps.append({"bundle::kb_save": {"inputs": [{"key": key}, {"paths": paths}, {"name": "flutter-combined"}]}})
+    elif cache_mode == "bloated":
+        key = _flutter_key("flutter-pub-bloated")
+        paths = "~/.pub-cache\nprojects/flutter/build\nprojects/flutter/.dart_tool"
+        steps.append({"bundle::kb_restore": {"inputs": [{"key": key}, {"name": "flutter-pub-bloated"}]}})
+        steps.append({"bundle::gradle_build_cache": {}})
+        steps.append(build_step)
+        steps.append({"bundle::kb_save": {"inputs": [{"key": key}, {"paths": paths}, {"name": "flutter-pub-bloated"}]}})
+    elif cache_mode == "no_native_bc":
+        key = _flutter_key("flutter-pub")
+        steps.append({"bundle::kb_restore": {"inputs": [{"key": key}, {"name": "flutter-pub"}]}})
+        steps.append(build_step)
+        steps.append({"bundle::kb_save": {"inputs": [{"key": key}, {"paths": "~/.pub-cache"}, {"name": "flutter-pub"}]}})
+    else:  # "good"
+        key = _flutter_key("flutter-pub")
+        steps.append({"bundle::kb_restore": {"inputs": [{"key": key}, {"name": "flutter-pub"}]}})
+        steps.append({"bundle::gradle_build_cache": {}})
+        steps.append(build_step)
+        steps.append({"bundle::kb_save": {"inputs": [{"key": key}, {"paths": "~/.pub-cache"}, {"name": "flutter-pub"}]}})
+
+    steps += [{"bundle::collect_metrics": {}}, {"bundle::deploy_metrics": {}}]
+    return steps, extra_envs
+
+
 STACK_BUILDERS = {
     "android": android_steps,
     "node": node_steps,
@@ -351,6 +410,7 @@ STACK_BUILDERS = {
     "jvm-maven": maven_steps,
     "ruby": ruby_steps,
     "ios": ios_steps,
+    "flutter": flutter_steps,
 }
 
 

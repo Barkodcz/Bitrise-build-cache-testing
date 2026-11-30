@@ -31,7 +31,7 @@ pulls every scenario's metrics and renders `showcase-report.html` / `.md` + JUni
 | android | 6 | 10 | 16 |
 | bazel | 0 | 7 | 7 |
 | cross-cutting | 0 | 3 | 3 |
-| flutter | 0 | 4 | 4 |
+| flutter | 4 | 0 | 4 |
 | go | 3 | 0 | 3 |
 | ios | 5 | 8 | 13 |
 | jvm-maven | 3 | 0 | 3 |
@@ -40,14 +40,14 @@ pulls every scenario's metrics and renders `showcase-report.html` / `.md` + JUni
 | react-native | 0 | 7 | 7 |
 | ruby | 3 | 0 | 3 |
 | rust | 3 | 0 | 3 |
-| **total** | **32** | **41** | **73** |
+| **total** | **36** | **37** | **73** |
 <!-- SCENARIO-MATRIX:END -->
 
-Eight stacks are fully implemented and wired into a real `bitrise.yml`: **Android/Gradle**
+Nine stacks are fully implemented and wired into a real `bitrise.yml`: **Android/Gradle**
 (`docs/stacks/android.md`), **Node.js key-based caching** (`docs/stacks/node.md`), **Go**
 (`docs/stacks/go.md`), **Rust** (`docs/stacks/rust.md`), **Python** (`docs/stacks/python.md`),
-**Java/Maven** (`docs/stacks/jvm-maven.md`), **Ruby** (`docs/stacks/ruby.md`), and **iOS/Xcode**
-(`docs/stacks/ios.md`). Every other stack
+**Java/Maven** (`docs/stacks/jvm-maven.md`), **Ruby** (`docs/stacks/ruby.md`), **iOS/Xcode**
+(`docs/stacks/ios.md`), and **Flutter** (`docs/stacks/flutter.md`). Every other stack
 from the full spec is catalogued (`scenarios/catalog.yml`, `status: planned`) with a doc stub,
 ready to be implemented the same way
 — see [`CLAUDE.md`](CLAUDE.md) "Scope status".

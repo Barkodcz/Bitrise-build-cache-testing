@@ -51,6 +51,31 @@ pipelines:
         - and-b05__2_measure
         - and-b09__2_measure
         should_always_run: workflow
+  showcase-flutter:
+    workflows:
+      fl-b01__1_seed: {}
+      fl-b01__2_measure:
+        depends_on:
+        - fl-b01__1_seed
+      fl-b02__1_seed: {}
+      fl-b02__2_measure:
+        depends_on:
+        - fl-b02__1_seed
+      fl-b03__1_seed: {}
+      fl-b03__2_measure:
+        depends_on:
+        - fl-b03__1_seed
+      fl-g01__1_seed: {}
+      fl-g01__2_measure:
+        depends_on:
+        - fl-g01__1_seed
+      report_flutter:
+        depends_on:
+        - fl-g01__2_measure
+        - fl-b01__2_measure
+        - fl-b02__2_measure
+        - fl-b03__2_measure
+        should_always_run: workflow
   showcase-go:
     workflows:
       go-b01__1_seed: {}
@@ -235,6 +260,18 @@ step_bundles:
     - deploy-to-bitrise-io@2.26.2:
         inputs:
         - pipeline_intermediate_files: $SHOWCASE_METRICS_DIR/${SHOWCASE_SCENARIO_ID}__${SHOWCASE_PHASE}.json:SHOWCASE_METRICS_DIR_${SHOWCASE_SCENARIO_ID}
+  flutter_build_android:
+    inputs:
+    - flutter_version: 3.50.1
+    - gradle_tasks: assembleDebug
+    steps:
+    - script@1.2.1:
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -euo pipefail
+            "$BITRISE_SOURCE_DIR"/tools/run-flutter.sh "$flutter_version" "$gradle_tasks"
+        title: 'Flutter: pub get + Android gradlew build (instrumented)'
   go_build:
     inputs:
     - go_version: 1.22.0
@@ -856,6 +893,274 @@ workflows:
     summary: ✅ GOOD — Build Cache for Gradle, correctly placed, key-cached wrapper
       + deps
     title: AND-G01 · measure
+  fl-b01__1_seed:
+    envs:
+    - SHOWCASE_SCENARIO_ID: FL-B01
+    - SHOWCASE_PHASE: seed
+    - SHOWCASE_STACK: flutter
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::kb_restore:
+        inputs:
+        - key: flutter-combined-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/flutter/pubspec.lock"
+            }}
+        - name: flutter-combined
+    - bundle::flutter_build_android:
+        inputs:
+        - flutter_version: 3.50.1
+    - bundle::kb_save:
+        inputs:
+        - key: flutter-combined-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/flutter/pubspec.lock"
+            }}
+        - paths: |-
+            ~/.pub-cache
+            ~/.gradle/caches/modules-2
+        - name: flutter-combined
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ❌ BAD — A Gradle-only change (android/app/build.gradle.kts) is completely
+      invisible to the cache key, which is derived only from pubspec.lock — restore
+      reports an exact hit even though the underlying Gradle inputs changed, and there's
+      no separate Build Cache for Gradle active to catch what the key-based cache
+      missed.
+    title: FL-B01 · seed
+  fl-b01__2_measure:
+    envs:
+    - SHOWCASE_SCENARIO_ID: FL-B01
+    - SHOWCASE_PHASE: measure
+    - SHOWCASE_STACK: flutter
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::simulate_change:
+        inputs:
+        - kind: deps
+    - bundle::kb_restore:
+        inputs:
+        - key: flutter-combined-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/flutter/pubspec.lock"
+            }}
+        - name: flutter-combined
+    - bundle::flutter_build_android:
+        inputs:
+        - flutter_version: 3.50.1
+    - bundle::kb_save:
+        inputs:
+        - key: flutter-combined-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/flutter/pubspec.lock"
+            }}
+        - paths: |-
+            ~/.pub-cache
+            ~/.gradle/caches/modules-2
+        - name: flutter-combined
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ❌ BAD — A Gradle-only change (android/app/build.gradle.kts) is completely
+      invisible to the cache key, which is derived only from pubspec.lock — restore
+      reports an exact hit even though the underlying Gradle inputs changed, and there's
+      no separate Build Cache for Gradle active to catch what the key-based cache
+      missed.
+    title: FL-B01 · measure
+  fl-b02__1_seed:
+    envs:
+    - SHOWCASE_SCENARIO_ID: FL-B02
+    - SHOWCASE_PHASE: seed
+    - SHOWCASE_STACK: flutter
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::kb_restore:
+        inputs:
+        - key: flutter-pub-bloated-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum
+            "projects/flutter/pubspec.lock" }}
+        - name: flutter-pub-bloated
+    - bundle::gradle_build_cache: {}
+    - bundle::flutter_build_android:
+        inputs:
+        - flutter_version: 3.50.1
+    - bundle::kb_save:
+        inputs:
+        - key: flutter-pub-bloated-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum
+            "projects/flutter/pubspec.lock" }}
+        - paths: |-
+            ~/.pub-cache
+            projects/flutter/build
+            projects/flutter/.dart_tool
+        - name: flutter-pub-bloated
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ❌ BAD — A much larger archive than FL-G01's pub-cache-only archive for
+      the same dependencies, with no additional correctness or speed benefit — build/
+      and .dart_tool/ are cheap to regenerate and don't need to be cached.
+    title: FL-B02 · seed
+  fl-b02__2_measure:
+    envs:
+    - SHOWCASE_SCENARIO_ID: FL-B02
+    - SHOWCASE_PHASE: measure
+    - SHOWCASE_STACK: flutter
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::simulate_change: {}
+    - bundle::kb_restore:
+        inputs:
+        - key: flutter-pub-bloated-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum
+            "projects/flutter/pubspec.lock" }}
+        - name: flutter-pub-bloated
+    - bundle::gradle_build_cache: {}
+    - bundle::flutter_build_android:
+        inputs:
+        - flutter_version: 3.50.1
+    - bundle::kb_save:
+        inputs:
+        - key: flutter-pub-bloated-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum
+            "projects/flutter/pubspec.lock" }}
+        - paths: |-
+            ~/.pub-cache
+            projects/flutter/build
+            projects/flutter/.dart_tool
+        - name: flutter-pub-bloated
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ❌ BAD — A much larger archive than FL-G01's pub-cache-only archive for
+      the same dependencies, with no additional correctness or speed benefit — build/
+      and .dart_tool/ are cheap to regenerate and don't need to be cached.
+    title: FL-B02 · measure
+  fl-b03__1_seed:
+    envs:
+    - SHOWCASE_SCENARIO_ID: FL-B03
+    - SHOWCASE_PHASE: seed
+    - SHOWCASE_STACK: flutter
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::kb_restore:
+        inputs:
+        - key: flutter-pub-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/flutter/pubspec.lock"
+            }}
+        - name: flutter-pub
+    - bundle::flutter_build_android:
+        inputs:
+        - flutter_version: 3.50.1
+    - bundle::kb_save:
+        inputs:
+        - key: flutter-pub-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/flutter/pubspec.lock"
+            }}
+        - paths: ~/.pub-cache
+        - name: flutter-pub
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ❌ BAD — Pub restore is a clean exact hit, but native Android compile
+      times on the measure build are unchanged from the seed build — the pub cache
+      has nothing to do with Gradle's own compiled-output cache.
+    title: FL-B03 · seed
+  fl-b03__2_measure:
+    envs:
+    - SHOWCASE_SCENARIO_ID: FL-B03
+    - SHOWCASE_PHASE: measure
+    - SHOWCASE_STACK: flutter
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::simulate_change: {}
+    - bundle::kb_restore:
+        inputs:
+        - key: flutter-pub-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/flutter/pubspec.lock"
+            }}
+        - name: flutter-pub
+    - bundle::flutter_build_android:
+        inputs:
+        - flutter_version: 3.50.1
+    - bundle::kb_save:
+        inputs:
+        - key: flutter-pub-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/flutter/pubspec.lock"
+            }}
+        - paths: ~/.pub-cache
+        - name: flutter-pub
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ❌ BAD — Pub restore is a clean exact hit, but native Android compile
+      times on the measure build are unchanged from the seed build — the pub cache
+      has nothing to do with Gradle's own compiled-output cache.
+    title: FL-B03 · measure
+  fl-g01__1_seed:
+    envs:
+    - SHOWCASE_SCENARIO_ID: FL-G01
+    - SHOWCASE_PHASE: seed
+    - SHOWCASE_STACK: flutter
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::kb_restore:
+        inputs:
+        - key: flutter-pub-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/flutter/pubspec.lock"
+            }}
+        - name: flutter-pub
+    - bundle::gradle_build_cache: {}
+    - bundle::flutter_build_android:
+        inputs:
+        - flutter_version: 3.50.1
+    - bundle::kb_save:
+        inputs:
+        - key: flutter-pub-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/flutter/pubspec.lock"
+            }}
+        - paths: ~/.pub-cache
+        - name: flutter-pub
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ✅ GOOD — Correct setup
+    title: FL-G01 · seed
+  fl-g01__2_measure:
+    envs:
+    - SHOWCASE_SCENARIO_ID: FL-G01
+    - SHOWCASE_PHASE: measure
+    - SHOWCASE_STACK: flutter
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::simulate_change: {}
+    - bundle::kb_restore:
+        inputs:
+        - key: flutter-pub-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/flutter/pubspec.lock"
+            }}
+        - name: flutter-pub
+    - bundle::gradle_build_cache: {}
+    - bundle::flutter_build_android:
+        inputs:
+        - flutter_version: 3.50.1
+    - bundle::kb_save:
+        inputs:
+        - key: flutter-pub-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/flutter/pubspec.lock"
+            }}
+        - paths: ~/.pub-cache
+        - name: flutter-pub
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ✅ GOOD — Correct setup
+    title: FL-G01 · measure
   go-b01__1_seed:
     envs:
     - SHOWCASE_SCENARIO_ID: GO-B01
@@ -2235,6 +2540,14 @@ workflows:
     - bundle::report: {}
     summary: Renders the HTML/Markdown report and runs assertions for this stack.
     title: Report · showcase-android
+  report_flutter:
+    envs:
+    - SHOWCASE_STACK: flutter
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::report: {}
+    summary: Renders the HTML/Markdown report and runs assertions for this stack.
+    title: Report · showcase-flutter
   report_go:
     envs:
     - SHOWCASE_STACK: go

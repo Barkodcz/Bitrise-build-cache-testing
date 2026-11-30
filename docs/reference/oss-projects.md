@@ -65,6 +65,10 @@ need a huge app to demonstrate.
 
 **Fit verdict:** good choice, no changes needed before adopting.
 
+**Current status:** `projects/flutter` for this pass is a small hand-written app (same precedent as
+`projects/android` being hand-written Kotlin/JVM) — Wonderous remains the researched upgrade
+candidate for a future, bigger-scale pass, same as Android/Node's own tiny fixtures.
+
 ## Bazel
 
 | Candidate | Repo | License | Scale | Notes |
@@ -151,7 +155,7 @@ don't force a weak pick; revisit with dedicated research time if the Poetry-spec
 | Node.js | NestJS (general) / Sequelize (native-dep demo) | MIT (both) | Yes | researched, not wired in |
 | iOS | Kickstarter iOS App | Apache-2.0 | Yes (OSS/mock mode) | researched, stack `planned` |
 | React Native | *(no clean fit — see above)* | — | — | gap documented |
-| Flutter | Wonderous | MIT | Yes | researched, stack `planned` |
+| Flutter | Wonderous (upgrade candidate) / hand-written app (current, Android leg only) | MIT | Yes | implemented with small hand-written app |
 | Bazel | protobuf | BSD-3-Clause | Yes | researched, stack `planned` |
 | Java/Maven | Apache Dubbo | Apache-2.0 | Yes | researched, stack `planned` |
 | Ruby | Discourse ⚠️ GPL-2.0 / fastlane (weaker native-gem demo) | GPL-2.0 / MIT | Yes (both) | researched, stack `planned` |

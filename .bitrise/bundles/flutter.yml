@@ -1,0 +1,23 @@
+# Flutter step bundles (spec §6.4). Flutter has no Flutter-specific Build Cache backend: Dart
+# deps are key-based (~/.pub-cache, via the generic kb_restore/kb_save bundles in
+# .bitrise/bundles/key-based.yml — see tools/yaml/generate_scenarios.py's flutter_steps()), and the
+# native Android leg goes through the exact same `activate-build-cache-for-gradle` mechanism as the
+# android stack (bundle::gradle_build_cache in .bitrise/bundles/gradle.yml, reused unchanged here)
+# because projects/flutter/android IS a real Gradle project under the hood. No iOS/Xcode leg in
+# this pass (deviation, see CLAUDE.md).
+step_bundles:
+  # Runs the showcase Flutter project's Android build via tools/run-flutter.sh: installs the pinned
+  # Flutter SDK if needed, `flutter pub get`, then `android/gradlew assembleDebug` directly
+  # (instrumented with the same showcase-metrics.init.gradle.kts init script the android stack uses).
+  flutter_build_android:
+    inputs:
+    - flutter_version: "3.50.1"
+    - gradle_tasks: "assembleDebug"
+    steps:
+    - script@1.2.1:
+        title: "Flutter: pub get + Android gradlew build (instrumented)"
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -euo pipefail
+            "$BITRISE_SOURCE_DIR"/tools/run-flutter.sh "$flutter_version" "$gradle_tasks"
