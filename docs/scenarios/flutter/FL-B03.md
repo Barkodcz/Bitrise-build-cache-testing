@@ -38,8 +38,9 @@ Compare with `FL-G01`: the only difference visible in the generated YAML is the 
 `bundle::gradle_build_cache` step — exactly `AND-B01`'s mistake, one layer up at the Flutter level.
 
 ## What you see
-- Log evidence: `> _To be captured from a real run._` — expect every Gradle compile task as
-  `EXECUTED`, never `FROM-CACHE`.
+- Log evidence (real, build 34/35): `54 actionable tasks: 54 executed` — every single Gradle task
+  executed from scratch, zero `from cache` mentions anywhere in the log, no
+  `activate-build-cache-for-gradle` step at all in the workflow.
 - Metrics: `key_based.restore_hit == exact` for the pub cache (it's doing its one job correctly),
   but `remote_cache.engaged == false` and `gradle.from_cache_share == 0` — native build duration on
   the measure run is unchanged from the seed build.

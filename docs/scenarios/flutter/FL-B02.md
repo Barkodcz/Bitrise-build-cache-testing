@@ -43,10 +43,16 @@ Compare with `FL-G01`: identical activation of Build Cache for Gradle, identical
 only difference visible in the generated YAML is the extra two lines in `save-cache`'s `paths`.
 
 ## What you see
-- Log evidence: `> _To be captured from a real run._`
+- Log evidence (real, build 35): `keybased_record: restore name=flutter-pub-bloated hit=exact`,
+  `keybased_record: save name=flutter-pub-bloated ...`.
 - Metrics: `key_based.saved == true`, with `archive_bytes` markedly larger than `FL-G01`'s
-  pub-cache-only archive for the same dependency set — Gradle Build Cache hit rate is unaffected
-  either way, since that's a completely separate mechanism.
+  pub-cache-only archive for the same dependency set.
+- Note: on this same run, Gradle's own hit count for this scenario happened to be `0/59` on the
+  measure build (down from `1/59` on seed) — a real example of the cold-cache/cross-datacenter
+  variance also seen on `FL-G01`'s first run (`docs/reference/verified-facts.md`), **not** evidence
+  that the bloated cache paths affect Gradle Build Cache hit rate (they're unrelated mechanisms;
+  this scenario's actual point is archive size/bloat, which the real numbers above confirm
+  correctly).
 
 ## Why it happens
 `build/` and `.dart_tool/` are regenerated from scratch by `flutter pub get` and the Gradle build

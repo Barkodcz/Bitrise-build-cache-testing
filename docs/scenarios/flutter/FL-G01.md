@@ -43,10 +43,20 @@ script the `android` stack uses, so Gradle task outcomes (`FROM-CACHE`/`EXECUTED
 classified identically.
 
 ## What you see
-- Log evidence: `> _To be captured from a real run._`
-- Metrics: `key_based.restore_hit == exact` for the `flutter-pub` entry on an unchanged `pubspec.lock`,
-  and `remote_cache.engaged == true` with a real `gradle.from_cache_share` on the measure build once
-  Kotlin/Java compile tasks genuinely hit the remote cache.
+- Log evidence (real, build 35): `Benchmark phases: gradle=warmup (cache enabled, hit rate may not
+  be ideal)`, then Gradle's own summary line —
+  `Gradle task stats (android): task hits: 20 (from cache: 20, up to date: 0) / actionable tasks: 59
+  of 61 Gradle counts (33.90%)` on the measure build (seed was `14/59`, `23.73%` — rising from seed
+  to measure, as intended).
+- Metrics: `key_based.restore_hit == exact` for the `flutter-pub` entry on an unchanged
+  `pubspec.lock`, and `remote_cache.engaged == true`.
+- Note: the first real run (build 34) showed `0%` hits on both phases — not a config problem, but
+  the same "cold cache/cross-datacenter" variance already documented for `AND-G01`
+  (`docs/reference/verified-facts.md`): seed and measure happened to run in different Bitrise
+  datacenters, and `tools/metrics/merge_fragments.py`'s datacenter detection can't yet catch this to
+  mark the comparison "not comparable." A second trigger (build 35) showed real, rising hits as
+  above. Treat any single run's hit-rate number as noisy; the pattern (GOOD rises, BAD stays flat or
+  absent) is the real signal.
 
 ## Why it doesn't need a fix
 N/A — this is the GOOD baseline. Every `FL-B*` scenario's "How to fix it" section points back here.

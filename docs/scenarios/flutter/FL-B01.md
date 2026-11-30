@@ -46,7 +46,10 @@ folded into the same key-based `restore-cache`/`save-cache` pair as the pub cach
 `pubspec.lock`.
 
 ## What you see
-- Log evidence: `> _To be captured from a real run._`
+- Log evidence (real, build 34/35): `keybased_record: restore name=flutter-combined hit=exact`,
+  even on the measure build where `tools/simulate-change.sh flutter deps` has already appended a
+  comment to `android/app/build.gradle.kts`. No `activate-build-cache-for-gradle` step runs at all
+  in this scenario's log — 54 actionable tasks, all `executed`, none `from cache`.
 - Metrics: `key_based.restore_hit == exact` even on the measure build, despite the real,
   deliberate Gradle-side change — because the key that governs the restore has no way to see it.
 
