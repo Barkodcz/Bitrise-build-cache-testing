@@ -190,4 +190,13 @@ flutter_fixture("FL-B02", seed_share=0.05, measure_share=0.75, seed_dur=120, mea
 flutter_fixture("FL-B03", seed_share=0.0, measure_share=0.0, seed_dur=120, measure_dur=117,
                 restore_hit="exact", key_name="flutter-pub", engaged=False)
 
+# Cross-cutting: X-B01 (cache before checkout — saved fine, restore outcome is the open question);
+# X-B02 (too-broad $HOME path — much bigger archive than NODE-G01's); X-B03 (secret-looking file in
+# a cached path — flagged by tools/lint/cache_lint.py, not a runtime metric).
+kb_fixture("X-B01", restore_hit="false", stack="cross-cutting", name="xcutting-preclone", seed_dur=10, measure_dur=9)
+kb_fixture("X-B02", restore_hit="exact", stack="cross-cutting", name="xcutting-broad", seed_dur=10, measure_dur=3,
+           key_based_entries=[{"name": "xcutting-broad", "key": "xcutting-broad-...", "restore_hit": "exact",
+                                "archive_bytes": 500_000_000, "restore_s": 4.0, "save_s": 6.0, "saved": True}])
+kb_fixture("X-B03", restore_hit="exact", stack="cross-cutting", name="xcutting-secret", seed_dur=10, measure_dur=3)
+
 print("fixtures written")

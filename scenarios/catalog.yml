@@ -858,6 +858,55 @@ scenarios:
     field_evidence: "The same 'too-broad path' mistake as AND-B11/IOS-B09/PY-B02 — caching a build output directory instead of just the tool's own dependency cache."
 
   # ───────────────────────────── Cross-cutting (showcase-key-based / showcase-smoke) — all planned ─────────────────────────────
-  - { id: X-B01, stack: cross-cutting, title: "Cache step before git-clone", verdict: bad, status: planned, doc: docs/scenarios/cross-cutting/X-B01.md, symptom: "Restore lands in a directory that's later wiped by checkout; checksum of a missing file yields a constant key.", root_cause: "restore-cache step ordered before git-clone.", fix_ref: null }
-  - { id: X-B02, stack: cross-cutting, title: "Too-broad path ($HOME)", verdict: bad, status: planned, doc: docs/scenarios/cross-cutting/X-B02.md, symptom: "Multi-GB archive, slow restore/save.", root_cause: "Cache path is $HOME (or similarly broad) instead of a specific tool cache dir.", fix_ref: null }
-  - { id: X-B03, stack: cross-cutting, title: "Secret-looking file in a cached path", verdict: bad, status: planned, doc: docs/scenarios/cross-cutting/X-B03.md, symptom: "Flagged by tools/lint/cache_lint.py in the report — no real secret is ever used, only a fake FAKE_TOKEN_DO_NOT_USE marker file.", root_cause: "A credential-shaped file sits inside a cached directory.", fix_ref: null }
+  - id: X-B01
+    stack: cross-cutting
+    title: "Cache step before git-clone"
+    verdict: bad
+    status: implemented
+    pattern_tags: [placement-wrong]
+    seed: { bundle_overrides: { pattern: "cache_before_checkout" } }
+    measure: { bundle_overrides: { pattern: "cache_before_checkout", change_kind: "leaf" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations:
+      key_based.saved: "== true"
+    symptom: "restore-cache runs before git-clone, so checksum(\"projects/node/package-lock.json\") evaluates against a file that doesn't exist yet on disk at that point in the workflow — exactly what that produces (an empty/constant hash, a step failure, or something else) is an open question for this scenario's first real run, see docs/reference/verified-facts.md."
+    root_cause: "restore-cache step ordered before git-clone in the workflow."
+    fix_ref: null
+    doc: docs/scenarios/cross-cutting/X-B01.md
+    field_evidence: "Same ordering mistake as AND-B02/IOS-B05/NODE-B03, one level more fundamental — before checkout, not just before the build."
+
+  - id: X-B02
+    stack: cross-cutting
+    title: "Too-broad path ($HOME)"
+    verdict: bad
+    status: implemented
+    pattern_tags: [too-broad-cache-path]
+    seed: { bundle_overrides: { pattern: "broad_path" } }
+    measure: { bundle_overrides: { pattern: "broad_path" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations:
+      key_based.saved: "== true"
+    symptom: "The cache archive includes the entire $HOME directory — every other stack's preinstalled toolchains/SDKs/caches on the same stack image, not just this scenario's own ~/.npm — instead of a specific tool cache directory. archive_bytes is expected to be dramatically larger than NODE-G01's for the identical project, with restore/save noticeably slower."
+    root_cause: "Cache paths is $HOME instead of a specific tool cache directory."
+    fix_ref: null
+    doc: docs/scenarios/cross-cutting/X-B02.md
+    field_evidence: "The same 'too-broad path' mistake as AND-B11/IOS-B09/PY-B02/MVN-B02/FL-B02, taken to its most extreme (literally $HOME) rather than one extra build-output directory."
+
+  - id: X-B03
+    stack: cross-cutting
+    title: "Secret-looking file in a cached path"
+    verdict: bad
+    status: implemented
+    pattern_tags: [secret-in-cache]
+    seed: { bundle_overrides: { pattern: "secret_file" } }
+    measure: { bundle_overrides: { pattern: "secret_file" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations: {}
+    symptom: "tools/lint/cache_lint.py flags projects/node/.fake-secrets/FAKE_TOKEN_DO_NOT_USE.txt sitting inside a directory this scenario's save-cache step caches — no real secret is ever used. This is a static check (run via `make lint`), not a runtime pipeline assertion — see tools/lint/cache_lint.py."
+    root_cause: "A credential-shaped file sits inside a cached directory."
+    fix_ref: null
+    doc: docs/scenarios/cross-cutting/X-B03.md
+    field_evidence: "Caching ~/.ssh, .npmrc with an auth token, or a cloud credentials file by accident is a recurring real finding in Build Cache audits — this scenario demonstrates the static detection, not just the risk."

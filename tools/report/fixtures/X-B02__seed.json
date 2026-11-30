@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "scenario_id": "X-B02",
+  "stack": "cross-cutting",
+  "phase": "seed",
+  "verdict_expected": null,
+  "run": {
+    "pipeline_id": "fixture",
+    "build_slug": "fixture",
+    "workflow": "x-b02__1_seed",
+    "stack_id": "ubuntu-noble-24.04-bitrise-2025-android",
+    "machine_type": null,
+    "datacenter": "ams",
+    "isolation": "isolated",
+    "namespace": "fixture-X-B02",
+    "change_kind": "leaf",
+    "started_at": "2026-11-26T10:00:00Z"
+  },
+  "durations_s": {
+    "total_workflow": 20,
+    "build_step": null,
+    "cache_restore": null,
+    "cache_save": null,
+    "dependency_install": 10
+  },
+  "remote_cache": null,
+  "gradle": null,
+  "xcode": null,
+  "bazel": null,
+  "key_based": [
+    {
+      "name": "xcutting-broad",
+      "key": "xcutting-broad-...",
+      "restore_hit": "exact",
+      "archive_bytes": 500000000,
+      "restore_s": 4.0,
+      "save_s": 6.0,
+      "saved": true
+    }
+  ],
+  "test_distribution": null,
+  "notes": [],
+  "raw_logs": []
+}

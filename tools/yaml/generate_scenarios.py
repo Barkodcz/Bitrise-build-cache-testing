@@ -401,6 +401,58 @@ def flutter_steps(scn, phase):
     return steps, extra_envs
 
 
+# ───────────────────────────── Cross-cutting ─────────────────────────────
+# Generic, stack-agnostic anti-patterns (spec §6.12) that reuse the already-implemented
+# projects/node fixture instead of needing their own toolchain/project.
+
+def _xcutting_key(name):
+    return f'xcutting-{name}-{{{{ getenv "SHOWCASE_NS" }}}}-{{{{ .OS }}}}-{{{{ checksum "projects/node/package-lock.json" }}}}'
+
+
+def cross_cutting_steps(scn, phase):
+    overrides = dict(scn.get(phase, {}).get("bundle_overrides", {}))
+    # cache_before_checkout: X-B01 — restore-cache runs BEFORE git-clone.
+    # broad_path: X-B02 — cache paths is $HOME instead of a specific tool cache dir.
+    # secret_file: X-B03 — a FAKE_TOKEN_DO_NOT_USE marker file sits inside a cached directory.
+    pattern = overrides.pop("pattern", None)
+    change_kind = overrides.pop("change_kind", None)
+    consumed = {"pattern", "change_kind"}
+    extra_envs = extra_envs_from_overrides(overrides, consumed)
+
+    if pattern == "cache_before_checkout":
+        steps = [{"bundle::xcutting_restore_before_checkout": {}}, {"bundle::setup_checkout": {}},
+                 {"bundle::setup_showcase": {}}, {"bundle::xcutting_record_preclone_restore": {}}]
+        if phase == "measure":
+            steps.append({"bundle::simulate_change": {"inputs": [{"kind": change_kind or "leaf"}]}})
+        steps.append({"bundle::node_install": {}})
+        steps.append({"bundle::kb_save": {
+            "inputs": [{"key": _xcutting_key("preclone")}, {"paths": "~/.npm"}, {"name": "xcutting-preclone"}],
+        }})
+    elif pattern == "broad_path":
+        key = _xcutting_key("broad")
+        steps = [{"bundle::setup_checkout": {}}, {"bundle::setup_showcase": {}}]
+        if phase == "measure":
+            steps.append({"bundle::simulate_change": {"inputs": [{"kind": change_kind or "leaf"}]}})
+        steps.append({"bundle::kb_restore": {"inputs": [{"key": key}, {"name": "xcutting-broad"}]}})
+        steps.append({"bundle::node_install": {}})
+        steps.append({"bundle::kb_save": {"inputs": [{"key": key}, {"paths": "$HOME"}, {"name": "xcutting-broad"}]}})
+    elif pattern == "secret_file":
+        key = _xcutting_key("secret")
+        steps = [{"bundle::setup_checkout": {}}, {"bundle::setup_showcase": {}}]
+        if phase == "measure":
+            steps.append({"bundle::simulate_change": {"inputs": [{"kind": change_kind or "leaf"}]}})
+        steps.append({"bundle::kb_restore": {"inputs": [{"key": key}, {"name": "xcutting-secret"}]}})
+        steps.append({"bundle::node_install": {}})
+        steps.append({"bundle::kb_save": {
+            "inputs": [{"key": key}, {"paths": "~/.npm\nprojects/node/.fake-secrets"}, {"name": "xcutting-secret"}],
+        }})
+    else:
+        raise ValueError(f"cross_cutting_steps: unknown/missing pattern {pattern!r}")
+
+    steps += [{"bundle::collect_metrics": {}}, {"bundle::deploy_metrics": {}}]
+    return steps, extra_envs
+
+
 STACK_BUILDERS = {
     "android": android_steps,
     "node": node_steps,
@@ -411,6 +463,7 @@ STACK_BUILDERS = {
     "ruby": ruby_steps,
     "ios": ios_steps,
     "flutter": flutter_steps,
+    "cross-cutting": cross_cutting_steps,
 }
 
 

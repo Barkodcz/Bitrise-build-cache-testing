@@ -10,6 +10,14 @@ Checks implemented so far:
     strings" — this is what NODE-B01 demonstrates on purpose; the linter must NOT flag NODE-B01/etc.
     itself since BAD scenarios are allowed to contain the pattern they teach against — it only flags
     bundle *definitions* meant to be the generic/default template, and real projects pointed at it.
+
+X-B02/X-B03 (`.bitrise/bundles/cross-cutting.yml`) are the two scenarios that INTENTIONALLY commit
+the exact anti-patterns this linter looks for ($HOME as a cache path; a FAKE_TOKEN_DO_NOT_USE file
+inside a cached directory) — that's the whole point of the scenario, proven by this linter firing
+on a real report run. Lines deliberately containing the pattern are tagged with an inline
+`# ANTI-PATTERN-OK: <reason>` marker; findings on a marked line are reported as "acknowledged"
+(still printed, so they stay visible) rather than failing the build. Any OTHER occurrence — no
+marker — fails, since that would be a real, accidental mistake.
 """
 import glob
 import os
@@ -29,27 +37,35 @@ SECRET_PATTERNS = [
 ]
 
 TOO_BROAD_PATHS = {"$HOME", "~", "/", "."}
+ACK_MARKER = "ANTI-PATTERN-OK"
+
+
+def _line_acknowledged(line):
+    return ACK_MARKER in line
 
 
 def scan_text_for_secrets(path, text):
-    findings = []
-    for pat in SECRET_PATTERNS:
-        if pat.search(text):
-            findings.append(f"{path}: looks like it references a credential path ({pat.pattern})")
-    return findings
+    findings, acked = [], []
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        for pat in SECRET_PATTERNS:
+            if pat.search(line):
+                msg = f"{path}:{lineno}: looks like it references a credential path ({pat.pattern})"
+                (acked if _line_acknowledged(line) else findings).append(msg)
+    return findings, acked
 
 
 def scan_text_for_broad_paths(path, text):
-    findings = []
-    for line in text.splitlines():
-        stripped = line.strip().strip("-").strip()
+    findings, acked = [], []
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        stripped = line.split("#", 1)[0].strip().strip("-").strip()
         if stripped in TOO_BROAD_PATHS:
-            findings.append(f"{path}: cache path '{stripped}' is too broad (spec §3.9)")
-    return findings
+            msg = f"{path}:{lineno}: cache path '{stripped}' is too broad (spec §3.9)"
+            (acked if _line_acknowledged(line) else findings).append(msg)
+    return findings, acked
 
 
 def main():
-    findings = []
+    findings, acked = [], []
     globs = [
         os.path.join(ROOT, ".bitrise", "bundles", "*.yml"),
         os.path.join(ROOT, "projects", "**", "FAKE_TOKEN_DO_NOT_USE*"),
@@ -60,17 +76,28 @@ def main():
                 continue
             with open(path, errors="ignore") as f:
                 text = f.read()
-            findings += scan_text_for_secrets(os.path.relpath(path, ROOT), text)
-            findings += scan_text_for_broad_paths(os.path.relpath(path, ROOT), text)
+            rel = os.path.relpath(path, ROOT)
+            # A bare FAKE_TOKEN_DO_NOT_USE* file (X-B03's own marker file) has no YAML line to
+            # attach `# ANTI-PATTERN-OK` to — acknowledge it by filename pattern instead.
+            if os.path.basename(path).startswith("FAKE_TOKEN_DO_NOT_USE"):
+                acked.append(f"{rel}: fake credential marker file (X-B03, intentional)")
+                continue
+            f1, a1 = scan_text_for_secrets(rel, text)
+            f2, a2 = scan_text_for_broad_paths(rel, text)
+            findings += f1 + f2
+            acked += a1 + a2
+
+    if acked:
+        print("cache_lint: acknowledged intentional anti-patterns (scenario fixtures):")
+        for a in acked:
+            print(f"  - {a}")
 
     if findings:
         print("cache_lint: found potential anti-patterns:")
         for f in findings:
             print(f"  - {f}")
-        # Non-fatal by default: this repo's X-B03 scenario (status: planned) is *supposed* to
-        # trigger this linter once implemented. Until then, a finding here is unexpected -> fail.
         sys.exit(1)
-    print("cache_lint: OK (no secret-looking paths or overly broad cache paths found)")
+    print("cache_lint: OK (no unacknowledged secret-looking paths or overly broad cache paths found)")
 
 
 if __name__ == "__main__":

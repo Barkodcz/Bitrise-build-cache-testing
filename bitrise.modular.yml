@@ -14,6 +14,7 @@ include:
 - path: .bitrise/bundles/key-based.yml
 - path: .bitrise/bundles/xcode.yml
 - path: .bitrise/bundles/flutter.yml
+- path: .bitrise/bundles/cross-cutting.yml
 - path: .bitrise/workflows/android.yml
 - path: .bitrise/workflows/node.yml
 - path: .bitrise/workflows/go.yml
@@ -23,6 +24,7 @@ include:
 - path: .bitrise/workflows/ruby.yml
 - path: .bitrise/workflows/ios.yml
 - path: .bitrise/workflows/flutter.yml
+- path: .bitrise/workflows/cross-cutting.yml
 - path: .bitrise/pipelines/android.yml
 - path: .bitrise/pipelines/node.yml
 - path: .bitrise/pipelines/go.yml
@@ -32,3 +34,4 @@ include:
 - path: .bitrise/pipelines/ruby.yml
 - path: .bitrise/pipelines/ios.yml
 - path: .bitrise/pipelines/flutter.yml
+- path: .bitrise/pipelines/cross-cutting.yml

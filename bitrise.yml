@@ -51,6 +51,26 @@ pipelines:
         - and-b05__2_measure
         - and-b09__2_measure
         should_always_run: workflow
+  showcase-cross-cutting:
+    workflows:
+      report_cross-cutting:
+        depends_on:
+        - x-b01__2_measure
+        - x-b02__2_measure
+        - x-b03__2_measure
+        should_always_run: workflow
+      x-b01__1_seed: {}
+      x-b01__2_measure:
+        depends_on:
+        - x-b01__1_seed
+      x-b02__1_seed: {}
+      x-b02__2_measure:
+        depends_on:
+        - x-b02__1_seed
+      x-b03__1_seed: {}
+      x-b03__2_measure:
+        depends_on:
+        - x-b03__1_seed
   showcase-flutter:
     workflows:
       fl-b01__1_seed: {}
@@ -592,6 +612,27 @@ step_bundles:
               --raw-log "$SHOWCASE_METRICS_DIR/.fragments/${SHOWCASE_SCENARIO_ID}__${SHOWCASE_PHASE}/xcodebuild-raw.log" \
               --out "$SHOWCASE_METRICS_DIR/.fragments/${SHOWCASE_SCENARIO_ID}__${SHOWCASE_PHASE}/xcode.json"
         title: Collect Xcode build-cache metrics
+  xcutting_record_preclone_restore:
+    inputs:
+    - key: xcutting-preclone-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/node/package-lock.json"
+        }}
+    steps:
+    - script@1.2.1:
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -euo pipefail
+            "$BITRISE_SOURCE_DIR"/tools/metrics/keybased_record.sh record-restore xcutting-preclone "$key"
+        title: Record pre-checkout restore outcome
+  xcutting_restore_before_checkout:
+    inputs:
+    - key: xcutting-preclone-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/node/package-lock.json"
+        }}
+    steps:
+    - restore-cache@3.0.2:
+        inputs:
+        - key: $key
+        - verbose: "false"
 workflows:
   and-b01__1_seed:
     envs:
@@ -2540,6 +2581,14 @@ workflows:
     - bundle::report: {}
     summary: Renders the HTML/Markdown report and runs assertions for this stack.
     title: Report · showcase-android
+  report_cross-cutting:
+    envs:
+    - SHOWCASE_STACK: cross-cutting
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::report: {}
+    summary: Renders the HTML/Markdown report and runs assertions for this stack.
+    title: Report · showcase-cross-cutting
   report_flutter:
     envs:
     - SHOWCASE_STACK: flutter
@@ -2875,3 +2924,194 @@ workflows:
     - bundle::deploy_metrics: {}
     summary: ✅ GOOD — cargo registry + scoped target/ cache
     title: RS-G01 · measure
+  x-b01__1_seed:
+    envs:
+    - SHOWCASE_SCENARIO_ID: X-B01
+    - SHOWCASE_PHASE: seed
+    - SHOWCASE_STACK: cross-cutting
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::xcutting_restore_before_checkout: {}
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::xcutting_record_preclone_restore: {}
+    - bundle::node_install: {}
+    - bundle::kb_save:
+        inputs:
+        - key: xcutting-preclone-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum
+            "projects/node/package-lock.json" }}
+        - paths: ~/.npm
+        - name: xcutting-preclone
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ❌ BAD — restore-cache runs before git-clone, so checksum("projects/node/package-lock.json")
+      evaluates against a file that doesn't exist yet on disk at that point in the
+      workflow — exactly what that produces (an empty/constant hash, a step failure,
+      or something else) is an open question for this scenario's first real run, see
+      docs/reference/verified-facts.md.
+    title: X-B01 · seed
+  x-b01__2_measure:
+    envs:
+    - SHOWCASE_SCENARIO_ID: X-B01
+    - SHOWCASE_PHASE: measure
+    - SHOWCASE_STACK: cross-cutting
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::xcutting_restore_before_checkout: {}
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::xcutting_record_preclone_restore: {}
+    - bundle::simulate_change:
+        inputs:
+        - kind: leaf
+    - bundle::node_install: {}
+    - bundle::kb_save:
+        inputs:
+        - key: xcutting-preclone-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum
+            "projects/node/package-lock.json" }}
+        - paths: ~/.npm
+        - name: xcutting-preclone
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ❌ BAD — restore-cache runs before git-clone, so checksum("projects/node/package-lock.json")
+      evaluates against a file that doesn't exist yet on disk at that point in the
+      workflow — exactly what that produces (an empty/constant hash, a step failure,
+      or something else) is an open question for this scenario's first real run, see
+      docs/reference/verified-facts.md.
+    title: X-B01 · measure
+  x-b02__1_seed:
+    envs:
+    - SHOWCASE_SCENARIO_ID: X-B02
+    - SHOWCASE_PHASE: seed
+    - SHOWCASE_STACK: cross-cutting
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::kb_restore:
+        inputs:
+        - key: xcutting-broad-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/node/package-lock.json"
+            }}
+        - name: xcutting-broad
+    - bundle::node_install: {}
+    - bundle::kb_save:
+        inputs:
+        - key: xcutting-broad-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/node/package-lock.json"
+            }}
+        - paths: $HOME
+        - name: xcutting-broad
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ❌ BAD — The cache archive includes the entire $HOME directory — every
+      other stack's preinstalled toolchains/SDKs/caches on the same stack image, not
+      just this scenario's own ~/.npm — instead of a specific tool cache directory.
+      archive_bytes is expected to be dramatically larger than NODE-G01's for the
+      identical project, with restore/save noticeably slower.
+    title: X-B02 · seed
+  x-b02__2_measure:
+    envs:
+    - SHOWCASE_SCENARIO_ID: X-B02
+    - SHOWCASE_PHASE: measure
+    - SHOWCASE_STACK: cross-cutting
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::simulate_change:
+        inputs:
+        - kind: leaf
+    - bundle::kb_restore:
+        inputs:
+        - key: xcutting-broad-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/node/package-lock.json"
+            }}
+        - name: xcutting-broad
+    - bundle::node_install: {}
+    - bundle::kb_save:
+        inputs:
+        - key: xcutting-broad-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/node/package-lock.json"
+            }}
+        - paths: $HOME
+        - name: xcutting-broad
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ❌ BAD — The cache archive includes the entire $HOME directory — every
+      other stack's preinstalled toolchains/SDKs/caches on the same stack image, not
+      just this scenario's own ~/.npm — instead of a specific tool cache directory.
+      archive_bytes is expected to be dramatically larger than NODE-G01's for the
+      identical project, with restore/save noticeably slower.
+    title: X-B02 · measure
+  x-b03__1_seed:
+    envs:
+    - SHOWCASE_SCENARIO_ID: X-B03
+    - SHOWCASE_PHASE: seed
+    - SHOWCASE_STACK: cross-cutting
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::kb_restore:
+        inputs:
+        - key: xcutting-secret-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/node/package-lock.json"
+            }}
+        - name: xcutting-secret
+    - bundle::node_install: {}
+    - bundle::kb_save:
+        inputs:
+        - key: xcutting-secret-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/node/package-lock.json"
+            }}
+        - paths: |-
+            ~/.npm
+            projects/node/.fake-secrets
+        - name: xcutting-secret
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ❌ BAD — tools/lint/cache_lint.py flags projects/node/.fake-secrets/FAKE_TOKEN_DO_NOT_USE.txt
+      sitting inside a directory this scenario's save-cache step caches — no real
+      secret is ever used. This is a static check (run via `make lint`), not a runtime
+      pipeline assertion — see tools/lint/cache_lint.py.
+    title: X-B03 · seed
+  x-b03__2_measure:
+    envs:
+    - SHOWCASE_SCENARIO_ID: X-B03
+    - SHOWCASE_PHASE: measure
+    - SHOWCASE_STACK: cross-cutting
+    meta:
+      bitrise.io:
+        stack: ubuntu-noble-24.04-bitrise-2025-android
+    steps:
+    - bundle::setup_checkout: {}
+    - bundle::setup_showcase: {}
+    - bundle::simulate_change:
+        inputs:
+        - kind: leaf
+    - bundle::kb_restore:
+        inputs:
+        - key: xcutting-secret-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/node/package-lock.json"
+            }}
+        - name: xcutting-secret
+    - bundle::node_install: {}
+    - bundle::kb_save:
+        inputs:
+        - key: xcutting-secret-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/node/package-lock.json"
+            }}
+        - paths: |-
+            ~/.npm
+            projects/node/.fake-secrets
+        - name: xcutting-secret
+    - bundle::collect_metrics: {}
+    - bundle::deploy_metrics: {}
+    summary: ❌ BAD — tools/lint/cache_lint.py flags projects/node/.fake-secrets/FAKE_TOKEN_DO_NOT_USE.txt
+      sitting inside a directory this scenario's save-cache step caches — no real
+      secret is ever used. This is a static check (run via `make lint`), not a runtime
+      pipeline assertion — see tools/lint/cache_lint.py.
+    title: X-B03 · measure

@@ -152,6 +152,16 @@ PY
       *) echo "unknown change kind: $kind" >&2; exit 1 ;;
     esac
     ;;
+  cross-cutting)
+    case "$kind" in
+      none) ;;
+      leaf|core)
+        f="$root/projects/node/src/leaf.js"
+        echo "// showcase-change $(date +%s)" >> "$f"
+        ;;
+      *) echo "unknown change kind: $kind" >&2; exit 1 ;;
+    esac
+    ;;
   flutter)
     case "$kind" in
       none) ;;

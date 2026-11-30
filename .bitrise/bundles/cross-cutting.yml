@@ -1,0 +1,33 @@
+# Cross-cutting step bundles (spec §6.12) — generic, stack-agnostic anti-patterns that reuse the
+# already-implemented `projects/node` fixture instead of needing their own toolchain/project.
+step_bundles:
+  # X-B01 anti-pattern: a cache step placed BEFORE git-clone. Deliberately a RAW restore-cache step
+  # (not bundle::kb_restore) — tools/metrics/keybased_record.sh doesn't exist on disk yet at this
+  # point in the workflow, since nothing has been checked out. checksum() of
+  # projects/node/package-lock.json (a file that doesn't exist pre-checkout) is what actually
+  # produces the "constant key regardless of real changes" defect — exactly what the first real run
+  # of this scenario will confirm (see docs/reference/verified-facts.md).
+  xcutting_restore_before_checkout:
+    inputs:
+    - key: 'xcutting-preclone-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/node/package-lock.json" }}'
+    steps:
+    - restore-cache@3.0.2:
+        inputs:
+        - key: $key
+        - verbose: "false"
+
+  # restore-cache@3.0.2 still exports $BITRISE_CACHE_HIT even when it ran pre-checkout — this bundle
+  # records that outcome right after checkout (once tools/metrics/keybased_record.sh exists on
+  # disk), into the SAME key_based entry name that kb_save writes to later, so the merged metrics
+  # JSON ends up with one normal-looking key_based[] entry despite the unusual step split.
+  xcutting_record_preclone_restore:
+    inputs:
+    - key: 'xcutting-preclone-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}-{{ checksum "projects/node/package-lock.json" }}'
+    steps:
+    - script@1.2.1:
+        title: "Record pre-checkout restore outcome"
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -euo pipefail
+            "$BITRISE_SOURCE_DIR"/tools/metrics/keybased_record.sh record-restore xcutting-preclone "$key"

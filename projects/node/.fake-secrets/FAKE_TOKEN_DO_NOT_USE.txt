@@ -1,0 +1,5 @@
+This is a FAKE marker file used by scenario X-B03 (scenarios/catalog.yml) to demonstrate that
+tools/lint/cache_lint.py catches credential-shaped filenames inside a cached directory.
+
+It is not a real secret and is never used by any step in this repo — see
+docs/scenarios/cross-cutting/X-B03.md.
