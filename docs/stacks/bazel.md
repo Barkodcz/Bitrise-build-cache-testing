@@ -7,9 +7,11 @@ the upgrade candidate for a future, bigger-scale pass.
 
 - `core/` → `leaf/` → `app/` — a small C++ dependency chain, plus `javalib/` (Java) for the
   cross-language mix spec §6.5 asks for.
-- `core/BUILD.bazel` has **two** genrules producing the same generated header, swapped via
-  `select()` on a `--define` flag: one deterministic (`BZ-G01`'s dependency), one embedding
-  `date +%s` (`BZ-B01`'s) — same shape, deliberately different hermeticity.
+- `core/BUILD.bazel` has one genrule producing a generated header, whose **command** is swapped via
+  `select()` on a `--define` flag: the default branch is deterministic (`BZ-G01`'s dependency), the
+  other embeds `date +%s` (`BZ-B01`'s) — same shape, deliberately different hermeticity. (Two
+  separate genrules sharing one output path, `select()`-chosen via `deps` instead, is a real Bazel
+  error regardless of `select()` — confirmed on real infra, see `docs/reference/verified-facts.md`.)
 - `//:fast_tests` — a `test_suite` aggregating the C++ and Java tests (matches spec's exact
   `bazel test //:fast_tests` target name).
 - `tools/workspace_status.sh` — for `BZ-B02`'s stamping scenario.

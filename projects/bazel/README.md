@@ -5,12 +5,13 @@ Bazel scenarios (`scenarios/catalog.yml` `BZ-*`). Small-but-real, same precedent
 `projects/android`/`projects/flutter` — see `docs/reference/oss-projects.md` for the researched
 upgrade candidate (protobuf) for a future, bigger-scale pass.
 
-- `core/` — a `cc_library` depending on a generated header (`marker.h`) produced by one of two
-  genrules, selected via `--define=showcase_nonhermetic_genrule=true`:
-  `gen_marker_hermetic` (deterministic, `BZ-G01`'s dependency) or `gen_marker_nonhermetic` (embeds
-  `date +%s` on every invocation, `BZ-B01`'s dependency) — same shape, deliberately different
-  hermeticity, so this `--define` flag is the only difference between the GOOD and BAD dependency
-  trees.
+- `core/` — a `cc_library` depending on a generated header (`marker.h`) produced by one genrule
+  (`gen_marker`) whose **command** (not its output path or deps) is `select()`-driven on
+  `--define=showcase_nonhermetic_genrule=true`: the default branch is deterministic (`BZ-G01`'s
+  dependency), the other embeds `date +%s` on every invocation (`BZ-B01`'s). Two separate genrules
+  both declaring the same output path is a real Bazel error regardless of `select()` — confirmed
+  the hard way on real infra (build 37) before switching to a single genrule with `select()` on
+  `cmd` — see `docs/reference/verified-facts.md`.
 - `leaf/` — depends on `core`; `leaf/leaf.cc`'s `leaf_value()` string is mutated by
   `tools/simulate-change.sh bazel leaf`.
 - `app/` — `cc_binary` (`:app`, `:app_stamped` for `BZ-B02`'s "stamping everywhere") + `cc_test`.

@@ -7,9 +7,9 @@ tags: [non-hermetic]
 ---
 # BZ-B01 — Non-hermetic genrule
 
-**In one sentence:** The root genrule `//core:gen_marker_nonhermetic` embeds `date +%s` in its
-command, so its output — and the action key of every target that depends on it, directly or
-transitively — changes on every single build.
+**In one sentence:** The root genrule `//core:gen_marker`'s command embeds `date +%s` (selected via
+`--define=showcase_nonhermetic_genrule=true`), so its output — and the action key of every target
+that depends on it, directly or transitively — changes on every single build.
 
 ## What the configuration does
 `.bitrise/workflows/bazel.yml` `bz-b01__1_seed` / `bz-b01__2_measure`:
@@ -24,10 +24,14 @@ steps:
     - flags: --config=ci --define=showcase_nonhermetic_genrule=true   # ← the defect
 ```
 
-`projects/bazel/core/BUILD.bazel` has two genrules producing the same header
-(`core/marker.h`/`core/marker.h.nonhermetic`), selected via `select()` on this `--define` flag:
-`gen_marker_hermetic` (`echo '#define MARKER 1'`, `BZ-G01`'s dependency) and
-`gen_marker_nonhermetic` (`echo "#define MARKER $(date +%s)"`, this scenario's).
+`projects/bazel/core/BUILD.bazel` has ONE genrule (`//core:gen_marker`) producing `core/marker.h`,
+whose `cmd` attribute itself is `select()`-driven on this `--define` flag: the default branch
+(`echo '#define MARKER 1'`, `BZ-G01`'s dependency) is deterministic, the other
+(`echo "#define MARKER $(date +%s)"`, this scenario's) is not. (An earlier draft of this scenario
+used two separate genrule targets with different `select()`-chosen `deps` instead — that doesn't
+work: two genrules both declaring the same output path is a real Bazel "conflicts with existing
+generated file" error regardless of `select()`, confirmed on real infra — see
+`docs/reference/verified-facts.md`.)
 
 ## What you see
 - Log evidence: `> _To be captured from a real run._`

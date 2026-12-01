@@ -1,32 +1,29 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
-# Two genrules producing output at the same repo-relative path "core/marker.h" (never built
-# simultaneously -- select() below picks exactly one): gen_marker_hermetic is deterministic
-# (BZ-G01's dependency); gen_marker_nonhermetic embeds a fresh timestamp on every single
-# invocation (BZ-B01's dependency).
-genrule(
-    name = "gen_marker_hermetic",
-    outs = ["marker.h"],
-    cmd = "echo '#define MARKER 1' > $@",
-)
-
-genrule(
-    name = "gen_marker_nonhermetic",
-    outs = ["marker.h.nonhermetic"],
-    cmd = "echo \"#define MARKER $$(date +%s)\" > $@",
-)
-
 config_setting(
     name = "nonhermetic",
     define_values = {"showcase_nonhermetic_genrule": "true"},
 )
 
+# ONE genrule producing "core/marker.h", with its cmd (not its deps/outs) swapped via select() on
+# --define=showcase_nonhermetic_genrule=true: the default branch is deterministic (BZ-G01's
+# dependency), the other embeds a fresh timestamp on every single invocation (BZ-B01's). Selecting
+# on `cmd` instead of having two separate genrules keeps there being exactly one declared output
+# path for "core/marker.h" at all times -- two genrules both declaring that same output path is a
+# real Bazel "conflicts with existing generated file" error regardless of select() (confirmed on
+# real infra, build 37 -- see docs/reference/verified-facts.md).
+genrule(
+    name = "gen_marker",
+    outs = ["marker.h"],
+    cmd = select({
+        ":nonhermetic": "echo \"#define MARKER $$(date +%s)\" > $@",
+        "//conditions:default": "echo '#define MARKER 1' > $@",
+    }),
+)
+
 cc_library(
     name = "core",
     srcs = ["core.cc"],
-    hdrs = ["core.h"] + select({
-        ":nonhermetic": [":gen_marker_nonhermetic"],
-        "//conditions:default": [":gen_marker_hermetic"],
-    }),
+    hdrs = ["core.h", ":gen_marker"],
     visibility = ["//visibility:public"],
 )
