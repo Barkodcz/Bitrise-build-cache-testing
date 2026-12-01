@@ -30,7 +30,7 @@ if [ ! -x "$bazelisk_bin" ]; then
     *) arch_part="amd64" ;;
   esac
   url="https://github.com/bazelbuild/bazelisk/releases/download/${bazelisk_version}/bazelisk-${os_part}-${arch_part}"
-  curl -fsSL "$url" -o "$bazelisk_bin"
+  curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors "$url" -o "$bazelisk_bin"
   chmod +x "$bazelisk_bin"
 fi
 
