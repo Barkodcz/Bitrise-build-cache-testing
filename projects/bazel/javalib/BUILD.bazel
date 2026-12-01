@@ -1,0 +1,16 @@
+load("@rules_java//java:defs.bzl", "java_library", "java_test")
+
+java_library(
+    name = "javalib",
+    srcs = ["Greeter.java"],
+    visibility = ["//visibility:public"],
+)
+
+java_test(
+    name = "javalib_test",
+    srcs = ["GreeterTest.java"],
+    test_class = "com.showcase.bazel.GreeterTest",
+    main_class = "com.showcase.bazel.GreeterTest",
+    deps = [":javalib"],
+    use_testrunner = False,
+)

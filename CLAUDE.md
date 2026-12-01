@@ -21,7 +21,7 @@ This repo is `bitrise-build-cache-showcase`. Source of truth for the full design
 ## Scope status (read this first)
 
 The full spec (§13 milestones) covers 10 stacks and ~90 scenarios. This repo currently
-**implements** nine stacks end-to-end (`android`, `node`, `go`, `rust`, `python`, `jvm-maven`, `ruby`, `ios`, `flutter` — see `status: implemented` in
+**implements** ten stacks end-to-end (`android`, `node`, `go`, `rust`, `python`, `jvm-maven`, `ruby`, `ios`, `flutter`, `bazel` — see `status: implemented` in
 `scenarios/catalog.yml`), plus all 3 generic `cross-cutting` scenarios (spec §6.12, not tied to any
 one toolchain — reuse `projects/node`), and carries every other spec'd scenario as `status: planned`
 (catalog entry + doc stub, no bundle/workflow yet). When picking up more stacks, follow

@@ -440,13 +440,130 @@ scenarios:
     field_evidence: "The Flutter-specific version of AND-B01 — believing the package manager's own dependency cache is a substitute for a real build/compilation cache."
 
   # ───────────────────────────── Bazel (showcase-bazel) — all planned ─────────────────────────────
-  - { id: BZ-G01, stack: bazel, title: "Correct setup", verdict: good, status: planned, doc: docs/scenarios/bazel/BZ-G01.md }
-  - { id: BZ-B01, stack: bazel, title: "Non-hermetic genrule", verdict: bad, status: planned, doc: docs/scenarios/bazel/BZ-B01.md, symptom: "Root target and all dependants miss on every build.", root_cause: "A genrule at the root of the dependency graph embeds `date +%s`.", fix_ref: BZ-G01 }
-  - { id: BZ-B02, stack: bazel, title: "Stamping everywhere", verdict: bad, status: planned, doc: docs/scenarios/bazel/BZ-B02.md, symptom: "Stamped link actions miss.", root_cause: "--stamp + a volatile workspace_status_command applied to many targets.", fix_ref: BZ-G01 }
-  - { id: BZ-B03, stack: bazel, title: "Env leak into actions", verdict: bad, status: planned, doc: docs/scenarios/bazel/BZ-B03.md, symptom: "Every action misses.", root_cause: "--action_env=BITRISE_BUILD_NUMBER leaks a volatile value into every action key.", fix_ref: BZ-G01 }
-  - { id: BZ-B04, stack: bazel, title: "Writer/reader flag drift", verdict: bad, status: planned, doc: docs/scenarios/bazel/BZ-B04.md, symptom: "Disjoint keys, ~0 hits.", root_cause: "Seed builds with -c opt, measure builds with default fastbuild flags.", fix_ref: BZ-G01 }
-  - { id: BZ-B05, stack: bazel, title: "Output base key-cached on top", verdict: bad, status: planned, doc: docs/scenarios/bazel/BZ-B05.md, symptom: "Multi-GB archive restore dominates total time.", root_cause: "Key-based cache of ~/.cache/bazel layered on top of the remote cache.", fix_ref: BZ-G01 }
-  - { id: BZ-B06, stack: bazel, title: "bazel test caching (observational)", verdict: bad, status: planned, doc: docs/scenarios/bazel/BZ-B06.md, symptom: "Records whether test actions show remote cache hits. [VERIFY — field reports vary]", root_cause: null, fix_ref: null }
+  - id: BZ-G01
+    stack: bazel
+    title: "Correct setup"
+    verdict: good
+    status: implemented
+    pattern_tags: [placement-ok, hermetic]
+    seed: { bundle_overrides: { command: "build", targets: "//..." } }
+    measure: { bundle_overrides: { command: "build", targets: "//..." } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations:
+      remote_cache.engaged: "exists"
+    symptom: null
+    root_cause: null
+    fix_ref: null
+    doc: docs/scenarios/bazel/BZ-G01.md
+    field_evidence: "Baseline every BZ-B* scenario is compared against."
+
+  - id: BZ-B01
+    stack: bazel
+    title: "Non-hermetic genrule"
+    verdict: bad
+    status: implemented
+    pattern_tags: [non-hermetic]
+    seed: { bundle_overrides: { command: "build", targets: "//...", nonhermetic_genrule: "true" } }
+    measure: { bundle_overrides: { command: "build", targets: "//...", nonhermetic_genrule: "true" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations:
+      remote_cache.engaged: "exists"
+    symptom: "The root genrule's output changes on every single invocation (it embeds `date +%s`), so its action key is different every build — and so is the key of every target that depends on it, directly or transitively."
+    root_cause: "A genrule at the root of the dependency graph (//core:gen_marker_nonhermetic) embeds `date +%s` in its command, instead of producing deterministic output."
+    fix_ref: BZ-G01
+    doc: docs/scenarios/bazel/BZ-B01.md
+    field_evidence: "The single most impactful hermeticity mistake in a Bazel graph — one non-deterministic action at the root invalidates everything built on top of it, every single time, no matter how well-cached the rest of the graph is."
+
+  - id: BZ-B02
+    stack: bazel
+    title: "Stamping everywhere"
+    verdict: bad
+    status: implemented
+    pattern_tags: [volatile-input]
+    seed: { bundle_overrides: { command: "build", targets: "//...", stamp: "true" } }
+    measure: { bundle_overrides: { command: "build", targets: "//...", stamp: "true" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations:
+      remote_cache.engaged: "exists"
+    symptom: "Link actions for every `stamp = 1` binary (not just a single dedicated release target) miss on every build, because their action key includes the volatile BUILD_TIMESTAMP value `tools/workspace_status.sh` prints."
+    root_cause: "--stamp plus a workspace_status_command that prints a changing timestamp, applied to more than just the one binary that actually needs build-time stamping."
+    fix_ref: BZ-G01
+    doc: docs/scenarios/bazel/BZ-B02.md
+    field_evidence: "The Bazel/C++ analogue of AND-B03/IOS-B04's volatile-build-number mistake — any value that changes every build, baked into many targets instead of one, busts far more of the cache than necessary."
+
+  - id: BZ-B03
+    stack: bazel
+    title: "Env leak into actions"
+    verdict: bad
+    status: implemented
+    pattern_tags: [volatile-input]
+    seed: { bundle_overrides: { command: "build", targets: "//...", action_env_leak: "true" } }
+    measure: { bundle_overrides: { command: "build", targets: "//...", action_env_leak: "true" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations:
+      remote_cache.engaged: "exists"
+    symptom: "Every single action misses, even ones whose own command never references BITRISE_BUILD_NUMBER — --action_env forwards it into every action's environment, and Bazel's action key includes the full action environment regardless of whether the command actually uses a given variable."
+    root_cause: "--action_env=BITRISE_BUILD_NUMBER forwards a value that changes on every single Bitrise build into every action's cache key."
+    fix_ref: BZ-G01
+    doc: docs/scenarios/bazel/BZ-B03.md
+    field_evidence: "A very easy mistake to make when passing build metadata through to Bazel — any --action_env value that varies busts the ENTIRE graph's cache, not just the one target that might plausibly need it."
+
+  - id: BZ-B04
+    stack: bazel
+    title: "Writer/reader flag drift"
+    verdict: bad
+    status: implemented
+    pattern_tags: [key-mismatch]
+    seed: { bundle_overrides: { command: "build", targets: "//...", use_config_ci: "true" } }
+    measure: { bundle_overrides: { command: "build", targets: "//...", use_config_ci: "false" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations:
+      remote_cache.engaged: "exists"
+    symptom: "Disjoint keys between seed and measure — seed builds with --config=ci (-c opt), measure builds with Bazel's default fastbuild compilation mode, so every action's key (which includes compilation flags) differs and nothing restores."
+    root_cause: "Seed and measure don't share the same Bazel build flags (--config=ci present on one side, absent on the other)."
+    fix_ref: BZ-G01
+    doc: docs/scenarios/bazel/BZ-B04.md
+    field_evidence: "The Bazel equivalent of a restore/save key-template mismatch (NODE-B01's lesson) — here the 'key' is implicit, baked into every action by whichever compilation flags happen to be active that build."
+
+  - id: BZ-B05
+    stack: bazel
+    title: "Output base key-cached on top"
+    verdict: bad
+    status: implemented
+    pattern_tags: [too-broad-cache-path]
+    seed: { bundle_overrides: { command: "build", targets: "//...", cache_output_base: "true" } }
+    measure: { bundle_overrides: { command: "build", targets: "//...", cache_output_base: "true" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations:
+      key_based.saved: "== true"
+    symptom: "A large, slow key-based cache archive of ~/.cache/bazel dominates total workflow time, layered redundantly on top of Build Cache for Bazel — Bazel's own output base is disk-cache-shaped local state, not something a key-based cache needs to carry between fresh VMs when a remote Build Cache is already active."
+    root_cause: "~/.cache/bazel (Bazel's local output base / disk cache) key-cached in the same workflow as Build Cache for Bazel activation."
+    fix_ref: BZ-G01
+    doc: docs/scenarios/bazel/BZ-B05.md
+    field_evidence: "Same architectural mistake as FL-B01 (layering a local key-based cache on top of a remote Build Cache instead of relying on the remote one alone), with Bazel's especially large local output base making the cost more visible."
+
+  - id: BZ-B06
+    stack: bazel
+    title: "bazel test caching (observational)"
+    verdict: bad
+    status: implemented
+    pattern_tags: [observational]
+    seed: { bundle_overrides: { command: "test", targets: "//:fast_tests" } }
+    measure: { bundle_overrides: { command: "test", targets: "//:fast_tests" } }
+    stack_id: linux-default
+    machine: linux-default
+    expectations: {}
+    symptom: "Records whether `bazel test` actions show real remote cache hits under the exact same correct configuration as BZ-G01 — purely observational. [VERIFY — field reports on test-action cacheability vary]"
+    root_cause: null
+    fix_ref: null
+    doc: docs/scenarios/bazel/BZ-B06.md
+    field_evidence: "Test actions have historically been reported as less reliably cacheable than build actions across different CI setups — this scenario exists to record this repo's own real observation rather than assume either way."
 
   # ───────────────────────────── Node.js (showcase-key-based) ─────────────────────────────
   - id: NODE-G01

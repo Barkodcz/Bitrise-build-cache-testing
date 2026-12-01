@@ -59,6 +59,7 @@ def main():
 
     gradle = load_json(os.path.join(frag_dir, "gradle.json"))
     xcode = load_json(os.path.join(frag_dir, "xcode.json"))
+    bazel = load_json(os.path.join(frag_dir, "bazel.json"))
     remote_cache = None
     if gradle is not None:
         hits = gradle.get("from_cache", 0)
@@ -100,8 +101,28 @@ def main():
                          "either the build cache didn't engage, or the log line format differs from "
                          "what tools/metrics/xcode_parse.py expects (spec §8.2 'Xcode' row is marked "
                          "[VERIFY]); see docs/reference/verified-facts.md")
+    elif bazel is not None:
+        hits = bazel.get("remote_cache_hit")
+        total = bazel.get("processes")
+        executed = (total - hits) if (hits is not None and total is not None) else None
+        remote_cache = {
+            "tool": "bazel",
+            "hits": hits,
+            "misses": executed,
+            "hit_rate": (hits / total) if (hits and total) else (0.0 if total else None),
+            "bytes_downloaded": None,
+            "bytes_uploaded": None,
+            "download_upload_ratio": None,
+            "proxy_total": total,
+            "engaged": bool(hits),
+        }
+        if total is None:
+            notes.append("no 'INFO: N processes: ...' summary line found in the raw bazel log — "
+                         "either the build cache didn't engage, or the summary line format differs "
+                         "from what tools/metrics/bazel_parse.py expects; see "
+                         "docs/reference/verified-facts.md")
     else:
-        notes.append("no gradle.json/xcode.json fragment found (not a Gradle/Xcode scenario, or build failed early)")
+        notes.append("no gradle.json/xcode.json/bazel.json fragment found (not a Gradle/Xcode/Bazel scenario, or build failed early)")
 
     key_based = []
     if os.path.isdir(frag_dir):
@@ -137,11 +158,11 @@ def main():
         "remote_cache": remote_cache,
         "gradle": gradle,
         "xcode": xcode,
-        "bazel": None,
+        "bazel": bazel,
         "key_based": key_based,
         "test_distribution": None,
         "notes": notes,
-        "raw_logs": [f for f in ["gradle-build.log"] if os.path.exists(os.path.join(frag_dir, f))],
+        "raw_logs": [f for f in ["gradle-build.log", "bazel-build.log"] if os.path.exists(os.path.join(frag_dir, f))],
     }
 
     os.makedirs(args.out, exist_ok=True)

@@ -3,34 +3,48 @@ id: BZ-B06
 verdict: bad
 stack: bazel
 fix_ref: null
-tags: []
+tags: [observational]
 ---
-# BZ-B06 — bazel test caching (observational)
+# BZ-B06 — `bazel test` caching (observational)
 
-**In one sentence:** Records whether test actions show remote cache hits. [VERIFY — field reports vary]
+**In one sentence:** Runs `bazel test //:fast_tests --config=ci` under the exact same correct
+configuration as `BZ-G01`, purely to record whether test actions show real remote cache hits —
+field reports on test-action cacheability vary, so this scenario observes rather than asserts.
 
 ## What the configuration does
-> _Status: `planned` — not implemented yet (see CLAUDE.md "Scope status"). This page is a stub generated
-> from `scenarios/catalog.yml`; it will get real YAML/code excerpts, log evidence and a fix diff when
-> this scenario moves to `status: implemented`._
+`.bitrise/workflows/bazel.yml` `bz-b06__1_seed` / `bz-b06__2_measure`:
 
+```yaml
+steps:
+- bundle::bazel_build_cache: {}
+- bundle::bazel_build:
+    inputs:
+    - command: test
+    - targets: //:fast_tests
+    - flags: --config=ci
+```
 
+`//:fast_tests` is a `test_suite` aggregating `//app:app_test` (C++) and `//javalib:javalib_test`
+(Java) — the same correctly-configured activation and flags as `BZ-G01`, just targeting `bazel
+test` instead of `bazel build`.
 
 ## What you see
-> _To be captured from a real run._
+- Log evidence: `> _To be captured from a real run._`
+- Metrics: `bazel.remote_cache_hit` for test actions — whatever this turns out to be on a real run
+  is the finding itself. No `expectations` are set in the catalog for this scenario; it exists to
+  observe, not to pass/fail.
 
-## Why it happens
-> _To be written when implemented._
-
-## How to fix it
-_No single fix — see the symptom/root_cause above; this is a structural or informational scenario._
-
-## How to confirm the fix
-> _To be captured from a real run._
+## Why it's marked `[VERIFY]`
+Test actions have historically been reported inconsistently across different Bazel/CI setups as
+less reliably remote-cacheable than ordinary build actions (test result caching has its own
+separate semantics — `--cache_test_results` — distinct from action output caching). Rather than
+assume either way, this scenario exists purely to capture this repo's own real, direct observation.
 
 ## Seen in the wild
-_No field-evidence note recorded yet._
+Whether `bazel test` benefits from remote caching the same way `bazel build` does is a recurring,
+inconsistently-answered question across teams adopting Bazel — recording a real, concrete
+observation here is more useful than repeating an unverified claim either way.
 
 ## References
-- `docs/PROJECT_SPEC.md` (source spec for this scenario)
+- `docs/PROJECT_SPEC.md` §6.5
 - `scenarios/catalog.yml` (`BZ-B06`)

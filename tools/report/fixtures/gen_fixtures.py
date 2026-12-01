@@ -199,4 +199,47 @@ kb_fixture("X-B02", restore_hit="exact", stack="cross-cutting", name="xcutting-b
                                 "archive_bytes": 500_000_000, "restore_s": 4.0, "save_s": 6.0, "saved": True}])
 kb_fixture("X-B03", restore_hit="exact", stack="cross-cutting", name="xcutting-secret", seed_dur=10, measure_dur=3)
 
+def bazel_fixture(sid, seed_hits, measure_hits, total=30, seed_dur=60, measure_dur=20,
+                   key_based_entries=None):
+    seed = base(sid, "bazel", "seed")
+    seed["durations_s"]["build_step"] = seed_dur
+    seed["durations_s"]["total_workflow"] = seed_dur + 15
+    seed["bazel"] = {"processes": total, "remote_cache_hit": seed_hits,
+                      "local": total - seed_hits, "remote": None}
+    seed["remote_cache"] = {"tool": "bazel", "hits": seed_hits, "misses": total - seed_hits,
+                             "hit_rate": seed_hits / total if total else None,
+                             "bytes_downloaded": None, "bytes_uploaded": None,
+                             "download_upload_ratio": None, "proxy_total": total, "engaged": bool(seed_hits)}
+    if key_based_entries:
+        seed["key_based"] = key_based_entries
+    write(sid, "seed", seed)
+
+    measure = base(sid, "bazel", "measure")
+    measure["durations_s"]["build_step"] = measure_dur
+    measure["durations_s"]["total_workflow"] = measure_dur + 15
+    measure["bazel"] = {"processes": total, "remote_cache_hit": measure_hits,
+                         "local": total - measure_hits, "remote": None}
+    measure["remote_cache"] = {"tool": "bazel", "hits": measure_hits, "misses": total - measure_hits,
+                                "hit_rate": measure_hits / total if total else None,
+                                "bytes_downloaded": None, "bytes_uploaded": None,
+                                "download_upload_ratio": None, "proxy_total": total, "engaged": bool(measure_hits)}
+    if key_based_entries:
+        measure["key_based"] = key_based_entries
+    write(sid, "measure", measure)
+
+
+# Bazel: BZ-G01 good (rising hits); BZ-B01/B02/B03/B04 bad (near-0 hits for different reasons);
+# BZ-B05 bad (same good hit pattern, but a large redundant key-based cache on top); BZ-B06
+# observational (same good pattern, focused on test actions, no expectations to satisfy).
+bazel_fixture("BZ-G01", seed_hits=2, measure_hits=26, seed_dur=90, measure_dur=20)
+bazel_fixture("BZ-B01", seed_hits=0, measure_hits=0, seed_dur=90, measure_dur=88)
+bazel_fixture("BZ-B02", seed_hits=0, measure_hits=0, seed_dur=90, measure_dur=85)
+bazel_fixture("BZ-B03", seed_hits=0, measure_hits=0, seed_dur=90, measure_dur=89)
+bazel_fixture("BZ-B04", seed_hits=2, measure_hits=0, seed_dur=90, measure_dur=88)
+bazel_fixture("BZ-B05", seed_hits=2, measure_hits=26, seed_dur=90, measure_dur=20,
+              key_based_entries=[{"name": "bazel-output-base", "key": "bazel-output-base-...",
+                                   "restore_hit": "exact", "archive_bytes": 1_500_000_000,
+                                   "restore_s": 8.0, "save_s": 10.0, "saved": True}])
+bazel_fixture("BZ-B06", seed_hits=0, measure_hits=4, total=5, seed_dur=10, measure_dur=3)
+
 print("fixtures written")

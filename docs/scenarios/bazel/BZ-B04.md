@@ -3,34 +3,61 @@ id: BZ-B04
 verdict: bad
 stack: bazel
 fix_ref: BZ-G01
-tags: []
+tags: [key-mismatch]
 ---
 # BZ-B04 — Writer/reader flag drift
 
-**In one sentence:** Disjoint keys, ~0 hits.
+**In one sentence:** Seed builds with `--config=ci` (`-c opt`), measure builds with Bazel's default
+`fastbuild` compilation mode — every action's key (which includes compilation flags) differs
+between the two, so nothing restores.
 
 ## What the configuration does
-> _Status: `planned` — not implemented yet (see CLAUDE.md "Scope status"). This page is a stub generated
-> from `scenarios/catalog.yml`; it will get real YAML/code excerpts, log evidence and a fix diff when
-> this scenario moves to `status: implemented`._
+`.bitrise/workflows/bazel.yml` `bz-b04__1_seed` / `bz-b04__2_measure`:
 
-**Root cause:** Seed builds with -c opt, measure builds with default fastbuild flags.
+```yaml
+# seed
+- bundle::bazel_build:
+    inputs:
+    - flags: --config=ci
+# measure
+- bundle::bazel_build:
+    inputs:
+    - flags: ''   # ← the defect: no --config=ci at all
+```
 
 ## What you see
-> _To be captured from a real run._
+- Log evidence: `> _To be captured from a real run._`
+- Metrics: `bazel.remote_cache_hit` expected near `0` on the measure build — the seed build's cache
+  entries exist (keyed under `-c opt`), but measure is building under `fastbuild`, a completely
+  different key space.
 
 ## Why it happens
-> _To be written when implemented._
+Bazel's action cache key includes the active compilation flags (compilation mode, `--copt`, etc.) —
+builds under different flags are, correctly, treated as different builds with different cache
+entries. If the workflow(s) that write to the cache and the workflow(s) that read from it don't
+agree on which flags to pass, they're effectively writing to and reading from two disjoint key
+spaces, and no amount of caching infrastructure can bridge that gap.
 
 ## How to fix it
-Fixed by following `BZ-G01`.
+```diff
+ # measure
+ - bundle::bazel_build:
+     inputs:
+-    - flags: ''
++    - flags: --config=ci
+```
+→ `BZ-G01` (same flags on both sides, defined once in `.bazelrc`'s `--config=ci`, not repeated
+ad-hoc per workflow).
 
 ## How to confirm the fix
-> _To be captured from a real run._
+`bazel.remote_cache_hit` rises on the measure build once both phases share the exact same flags.
 
 ## Seen in the wild
-_No field-evidence note recorded yet._
+The Bazel equivalent of a restore/save key-template mismatch (`NODE-B01`'s lesson) — here the "key"
+is implicit, baked into every single action by whichever compilation flags happen to be active that
+build, which makes it easy to drift apart across different workflows/pipelines without anyone
+noticing until cache hit rates mysteriously drop.
 
 ## References
-- `docs/PROJECT_SPEC.md` (source spec for this scenario)
+- `docs/PROJECT_SPEC.md` §6.5
 - `scenarios/catalog.yml` (`BZ-B04`)

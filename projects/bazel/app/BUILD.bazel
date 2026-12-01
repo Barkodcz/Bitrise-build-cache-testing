@@ -1,0 +1,23 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_test")
+
+cc_binary(
+    name = "app",
+    srcs = ["main.cc"],
+    deps = ["//core", "//leaf"],
+)
+
+# BZ-B02's "stamping everywhere" anti-pattern applies stamp=1 to this ordinary binary too (not just
+# a dedicated release target) -- combined with --stamp --workspace_status_command, its link action
+# embeds the volatile BUILD_TIMESTAMP and misses on every single build.
+cc_binary(
+    name = "app_stamped",
+    srcs = ["main.cc"],
+    deps = ["//core", "//leaf"],
+    stamp = 1,
+)
+
+cc_test(
+    name = "app_test",
+    srcs = ["app_test.cc"],
+    deps = ["//core", "//leaf"],
+)

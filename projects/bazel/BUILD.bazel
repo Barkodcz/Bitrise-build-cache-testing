@@ -1,0 +1,7 @@
+test_suite(
+    name = "fast_tests",
+    tests = [
+        "//app:app_test",
+        "//javalib:javalib_test",
+    ],
+)

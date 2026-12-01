@@ -1,0 +1,46 @@
+# Bazel step bundles (spec §6.5). `activate-build-cache-for-bazel@1.10.0` inputs verified
+# 2026-11-30 (docs/reference/verified-facts.md): verbose, timestamps, enable_rbe. RBE (Remote
+# Build Execution) is NOT enabled in this pass — enable_rbe stays false, this is Build Cache
+# (remote caching) only, same scope as every other stack in this repo.
+step_bundles:
+  bazel_build_cache:
+    inputs:
+    - verbose: "false"
+    - timestamps: "true"
+    steps:
+    - activate-build-cache-for-bazel@1.10.0:
+        inputs:
+        - verbose: $verbose
+        - timestamps: $timestamps
+        - enable_rbe: "false"
+
+  # Runs `tools/run-bazel.sh <command> <targets> <flags>` against projects/bazel, teeing output
+  # into this scenario's own bazel-build.log fragment so bazel_collect_metrics (below) can parse
+  # the real "INFO: N processes: ... remote cache hit." summary line out of it afterwards.
+  bazel_build:
+    inputs:
+    - command: "build"
+    - targets: "//..."
+    - flags: "--config=ci"
+    steps:
+    - script@1.2.1:
+        title: "bazel $command $targets $flags"
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -euo pipefail
+            # shellcheck disable=SC2086
+            "$BITRISE_SOURCE_DIR"/tools/run-bazel.sh "$command" "$targets" $flags
+
+  bazel_collect_metrics:
+    steps:
+    - script@1.2.1:
+        title: "Collect Bazel build-cache metrics"
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -euo pipefail
+            log_dir="$SHOWCASE_METRICS_DIR/.fragments/${SHOWCASE_SCENARIO_ID}__${SHOWCASE_PHASE}"
+            "$BITRISE_SOURCE_DIR"/tools/metrics/bazel_parse.py \
+              --raw-log "$log_dir/bazel-build.log" \
+              --out "$log_dir/bazel.json"

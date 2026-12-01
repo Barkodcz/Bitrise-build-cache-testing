@@ -453,6 +453,58 @@ def cross_cutting_steps(scn, phase):
     return steps, extra_envs
 
 
+# ───────────────────────────── Bazel ─────────────────────────────
+
+def bazel_steps(scn, phase):
+    overrides = dict(scn.get(phase, {}).get("bundle_overrides", {}))
+    command = overrides.pop("command", "build")
+    targets = overrides.pop("targets", "//...")
+    use_config_ci = overrides.pop("use_config_ci", "true") == "true"
+    nonhermetic = overrides.pop("nonhermetic_genrule", "false") == "true"
+    stamp = overrides.pop("stamp", "false") == "true"
+    action_env_leak = overrides.pop("action_env_leak", "false") == "true"
+    cache_output_base = overrides.pop("cache_output_base", "false") == "true"
+    change_kind = overrides.pop("change_kind", None)
+    consumed = {"command", "targets", "use_config_ci", "nonhermetic_genrule", "stamp",
+                "action_env_leak", "cache_output_base", "change_kind"}
+    extra_envs = extra_envs_from_overrides(overrides, consumed)
+
+    flags = []
+    if use_config_ci:
+        flags.append("--config=ci")
+    if nonhermetic:
+        flags.append("--define=showcase_nonhermetic_genrule=true")
+    if stamp:
+        flags += ["--stamp", "--workspace_status_command=tools/workspace_status.sh"]
+    if action_env_leak:
+        flags.append("--action_env=BITRISE_BUILD_NUMBER")
+    flags_str = " ".join(flags)
+
+    steps = [{"bundle::setup_checkout": {}}, {"bundle::setup_showcase": {}}]
+    if phase == "measure":
+        if change_kind:
+            steps.append({"bundle::simulate_change": {"inputs": [{"kind": change_kind}]}})
+        else:
+            steps.append({"bundle::simulate_change": {}})
+
+    steps.append({"bundle::bazel_build_cache": {}})
+
+    key = 'bazel-output-base-{{ getenv "SHOWCASE_NS" }}-{{ .OS }}'
+    if cache_output_base:
+        steps.append({"bundle::kb_restore": {"inputs": [{"key": key}, {"name": "bazel-output-base"}]}})
+
+    steps.append({"bundle::bazel_build": {
+        "inputs": [{"command": command}, {"targets": targets}, {"flags": flags_str}],
+    }})
+
+    if cache_output_base:
+        steps.append({"bundle::kb_save": {"inputs": [{"key": key}, {"paths": "~/.cache/bazel"}, {"name": "bazel-output-base"}]}})
+
+    steps.append({"bundle::bazel_collect_metrics": {}})
+    steps += [{"bundle::collect_metrics": {}}, {"bundle::deploy_metrics": {}}]
+    return steps, extra_envs
+
+
 STACK_BUILDERS = {
     "android": android_steps,
     "node": node_steps,
@@ -464,6 +516,7 @@ STACK_BUILDERS = {
     "ios": ios_steps,
     "flutter": flutter_steps,
     "cross-cutting": cross_cutting_steps,
+    "bazel": bazel_steps,
 }
 
 

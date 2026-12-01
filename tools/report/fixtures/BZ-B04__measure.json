@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "scenario_id": "BZ-B04",
+  "stack": "bazel",
+  "phase": "measure",
+  "verdict_expected": null,
+  "run": {
+    "pipeline_id": "fixture",
+    "build_slug": "fixture",
+    "workflow": "bz-b04__2_measure",
+    "stack_id": "ubuntu-noble-24.04-bitrise-2025-android",
+    "machine_type": null,
+    "datacenter": "ams",
+    "isolation": "isolated",
+    "namespace": "fixture-BZ-B04",
+    "change_kind": "leaf",
+    "started_at": "2026-11-26T10:00:00Z"
+  },
+  "durations_s": {
+    "total_workflow": 103,
+    "build_step": 88,
+    "cache_restore": null,
+    "cache_save": null,
+    "dependency_install": null
+  },
+  "remote_cache": {
+    "tool": "bazel",
+    "hits": 0,
+    "misses": 30,
+    "hit_rate": 0.0,
+    "bytes_downloaded": null,
+    "bytes_uploaded": null,
+    "download_upload_ratio": null,
+    "proxy_total": 30,
+    "engaged": false
+  },
+  "gradle": null,
+  "xcode": null,
+  "bazel": {
+    "processes": 30,
+    "remote_cache_hit": 0,
+    "local": 30,
+    "remote": null
+  },
+  "key_based": [],
+  "test_distribution": null,
+  "notes": [],
+  "raw_logs": []
+}

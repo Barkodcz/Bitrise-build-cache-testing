@@ -1,0 +1,5 @@
+# Shared flags for every real run of this project (spec §6.5). BZ-G01/most scenarios use
+# --config=ci; BZ-B04 deliberately does NOT pass --config=ci on one side to demonstrate
+# writer/reader flag drift.
+build:ci --compilation_mode=opt
+build:ci --announce_rc
