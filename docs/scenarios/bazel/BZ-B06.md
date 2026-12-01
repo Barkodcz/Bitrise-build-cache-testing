@@ -29,10 +29,11 @@ steps:
 test` instead of `bazel build`.
 
 ## What you see
-- Log evidence: `> _To be captured from a real run._`
-- Metrics: `bazel.remote_cache_hit` for test actions — whatever this turns out to be on a real run
-  is the finding itself. No `expectations` are set in the catalog for this scenario; it exists to
-  observe, not to pass/fail.
+- Log evidence (real, build 41): `bazel_parse: wrote .../bazel.json (processes=27, remote_cache_hit=13)`.
+- Metrics: `bazel.remote_cache_hit = 13` out of `27` test-related actions (~48%) — **the real
+  answer**: test actions in this setup do show real, substantial remote cache hits under the exact
+  same correct configuration as `BZ-G01`. No `expectations` are set in the catalog for this
+  scenario; it exists to observe, not to pass/fail — this number is the observation.
 
 ## Why it's marked `[VERIFY]`
 Test actions have historically been reported inconsistently across different Bazel/CI setups as

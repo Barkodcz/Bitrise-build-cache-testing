@@ -24,9 +24,17 @@ steps:
 ```
 
 ## What you see
-- Log evidence: `> _To be captured from a real run._`
-- Metrics: `bazel.remote_cache_hit` expected at or near `0` relative to `bazel.processes` on
-  **every** build, seed included — every single action's key is affected, not just a subset.
+- Log evidence (real, build 41): `bazel_parse: wrote .../bazel.json (processes=43, remote_cache_hit=15)`
+  — **identical** to `BZ-G01`'s `15/43`. `BITRISE_BUILD_NUMBER:41` appears identically in both the
+  seed and measure workflow logs.
+- **Real finding: this scenario's intended symptom is invisible to this repo's seed-vs-measure-in-
+  one-pipeline-run methodology.** Bitrise assigns one build number per *pipeline trigger*, shared by
+  every workflow inside it — so seed and measure both saw `BITRISE_BUILD_NUMBER=41` here, meaning
+  the "volatile" value this scenario forwards via `--action_env` was, in this comparison,
+  completely constant. The defect is real and would show up comparing hit rates **across separate
+  pipeline triggers** (different build numbers each time) — something this project's current
+  per-scenario seed/measure report doesn't do. Documented honestly rather than claimed without
+  evidence; see `docs/reference/verified-facts.md`.
 
 ## Why it happens
 `--action_env=VAR` tells Bazel to forward the named environment variable's current value into

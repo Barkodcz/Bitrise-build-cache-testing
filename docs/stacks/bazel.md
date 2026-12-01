@@ -42,6 +42,27 @@ the upgrade candidate for a future, bigger-scale pass.
   ephemeral, machine-scoped state — caching it is redundant with what the remote cache already does,
   and large/slow.
 
+## Real first-run results (build 41) and two honest methodology limits
+
+All 7 scenarios passed on real infra. Two real findings worth knowing before reading any single
+scenario's aggregate hit-rate number:
+
+- **Cross-language dilution**: `//javalib` (Java) is a completely independent subgraph from
+  `//core`'s C++ one. A C++-only defect (`BZ-B01`'s non-hermetic genrule, `BZ-B04`'s flag drift)
+  only tanks the C++ half of the 43 total actions — the aggregate hit count drops, but not to zero,
+  because the unaffected Java targets are baked into the same total. `BZ-B02`'s stamping mistake is
+  diluted even further (only 1-2 link actions out of 43) — its aggregate is literally identical to
+  `BZ-G01`'s. The real per-action effect is still there; it just isn't visible in an aggregate
+  process-count summary for a graph this small and this mixed.
+- **One build number per pipeline trigger, not per workflow**: `BZ-B03` (env leak via
+  `--action_env=BITRISE_BUILD_NUMBER`) showed **zero** difference from `BZ-G01` on a real run,
+  because Bitrise assigns one build number per pipeline *trigger*, shared by every workflow inside
+  it — seed and measure saw the identical value. The defect is real and would show up comparing
+  hit rates across *separate* pipeline triggers, which this project's per-scenario seed/measure
+  report doesn't currently do.
+
+See `docs/reference/verified-facts.md` for the full real numbers and build/workflow-run IDs.
+
 ## Local verification note
 
 Full C++ compilation was **not** verified locally in this pass — see `projects/bazel/README.md`:

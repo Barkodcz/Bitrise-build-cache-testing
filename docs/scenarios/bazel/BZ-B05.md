@@ -34,10 +34,14 @@ only difference visible in the generated YAML is the extra `kb_restore`/`kb_save
 `~/.cache/bazel`.
 
 ## What you see
-- Log evidence: `> _To be captured from a real run._`
-- Metrics: `key_based.saved == true`, with a large `archive_bytes` for the output base archive —
-  restore/save time for this archive adds directly to total workflow time, on top of whatever Build
-  Cache for Bazel itself is doing.
+- Log evidence (real, build 41): `13 processes: 30 action cache hit, 5 internal, 8 linux-sandbox.`
+  — note **"action cache hit"**, not "remote cache hit".
+- Metrics: `key_based.saved == true`; `remote_cache.engaged == false` (`bazel.remote_cache_hit` is
+  `null`) — this is the strongest possible real confirmation of the scenario's own point: Bazel
+  satisfied 30 of its actions from its own **local** action cache (restored from the `~/.cache/bazel`
+  key-based cache) without ever consulting the remote Build Cache for them. Layering a local cache
+  on top of a remote one doesn't just waste archive restore/save time — it can make the remote
+  cache go completely unused.
 
 ## Why it happens
 Bazel's local output base holds a disk cache, the action graph, and various local bookkeeping —

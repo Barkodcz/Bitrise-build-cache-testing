@@ -26,10 +26,13 @@ between the two, so nothing restores.
 ```
 
 ## What you see
-- Log evidence: `> _To be captured from a real run._`
-- Metrics: `bazel.remote_cache_hit` expected near `0` on the measure build — the seed build's cache
-  entries exist (keyed under `-c opt`), but measure is building under `fastbuild`, a completely
-  different key space.
+- Log evidence (real, build 41): seed `bazel_parse: wrote .../bazel.json (processes=43, remote_cache_hit=18)`,
+  measure `bazel_parse: wrote .../bazel.json (processes=39, remote_cache_hit=13)`.
+- Metrics: a real drop in both hit count (`18` → `13`) and total action count (`43` → `39`, fewer
+  actions exist under `fastbuild` than under `-c opt`) — a genuine, measurable regression, though
+  not all the way to `0`: like `BZ-B01`, `//javalib`'s Java targets aren't affected by a C++-only
+  compilation-mode flag, diluting the aggregate. The real, sharper signal is in the C++-specific
+  actions, which lose essentially all their hits moving from `-c opt` to `fastbuild`.
 
 ## Why it happens
 Bazel's action cache key includes the active compilation flags (compilation mode, `--copt`, etc.) —

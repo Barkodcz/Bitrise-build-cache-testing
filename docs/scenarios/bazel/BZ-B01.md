@@ -34,11 +34,15 @@ generated file" error regardless of `select()`, confirmed on real infra — see
 `docs/reference/verified-facts.md`.)
 
 ## What you see
-- Log evidence: `> _To be captured from a real run._`
-- Metrics: `bazel.remote_cache_hit` expected near `0` relative to `bazel.processes` on both seed
-  and measure — unlike every other `BZ-B*` scenario, this one should show **no improvement at all**
-  between seed and measure, since the root genrule's output is different on literally every
-  invocation, seed included.
+- Log evidence (real, build 41): `bazel_parse: wrote .../bazel.json (processes=43, remote_cache_hit=9)`
+  — lower than `BZ-G01`'s `15/43`, but not `0`.
+- Metrics: `bazel.remote_cache_hit = 9` out of `43` (vs. `BZ-G01`'s `15/43`). **Why not closer to
+  zero**: `//javalib`'s Java targets are a completely independent subgraph from `//core`'s C++ one
+  — the non-hermetic genrule only tanks the C++ half of the 43 total actions (`//core`, `//leaf`,
+  `//app`, `//app_stamped`, their compiles and links), diluted in the aggregate count by Java
+  targets that are unaffected either way. The real, demonstrable effect is a clear *reduction*
+  relative to the baseline, not a drop to zero — look at the C++-specific actions specifically for
+  the sharper picture.
 
 ## Why it happens
 Bazel's action cache key includes the hash of every input, including generated files. A genrule

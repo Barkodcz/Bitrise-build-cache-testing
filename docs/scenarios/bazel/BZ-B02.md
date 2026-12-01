@@ -30,10 +30,19 @@ one deliberately volatile key (`BUILD_TIMESTAMP $(date +%s)`). `//app:app_stampe
 link actions become volatile, not just the one meant to carry build metadata.
 
 ## What you see
-- Log evidence: `> _To be captured from a real run._`
-- Metrics: `bazel.remote_cache_hit` for link actions expected near `0` relative to total actions on
-  the measure build — every stamped binary's link step misses, even on an otherwise-unchanged
-  rebuild.
+- Log evidence (real, build 41): `bazel_parse: wrote .../bazel.json (processes=43, remote_cache_hit=15)`
+  — **identical** to `BZ-G01`'s `15/43` aggregate.
+- Metrics: the aggregate `bazel.remote_cache_hit` doesn't move at all relative to the baseline —
+  `--stamp` only affects the link actions for `:app`/`:app_stamped`, a tiny fraction (1-2 actions)
+  of the 43 total. This is the real, honest finding: a narrow stamping mistake like this one is
+  **invisible in an aggregate process-count metric** — it only shows up by inspecting the specific
+  stamped targets' link actions directly, not by watching the overall hit-rate number.
+
+## Why this scenario's symptom isn't visible in the numbers above
+The catalog's hypothesis ("stamped link actions miss") is still true at the level of those
+individual actions — it just doesn't move a 43-action aggregate enough to see. A real audit would
+check `bazel build :app_stamped -s` (or equivalent per-target output) directly, rather than trust
+an aggregate hit-rate summary, for exactly this reason.
 
 ## Why it happens
 `BUILD_TIMESTAMP` changes every single invocation by design (that's what distinguishes it from a

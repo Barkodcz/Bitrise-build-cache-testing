@@ -35,10 +35,9 @@ steps:
 summary line out of it afterwards.
 
 ## What you see
-- Log evidence: `> _To be captured from a real run._`
-- Metrics: `remote_cache.engaged` true with a real `bazel.remote_cache_hit` count on the measure
-  build, rising from whatever the seed build showed, once `//core`'s only change (the one touched
-  by `tools/simulate-change.sh bazel leaf`) propagates through the graph.
+- Log evidence (real, build 41): `bazel_parse: wrote .../bazel.json (processes=43, remote_cache_hit=15)`.
+- Metrics: `remote_cache.engaged == true`, `bazel.remote_cache_hit = 15` out of `bazel.processes = 43`
+  (~35%) on the measure build.
 
 ## Why it doesn't need a fix
 N/A — this is the GOOD baseline. Every `BZ-B*` scenario's "How to fix it" section points back here.
